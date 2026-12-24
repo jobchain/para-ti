@@ -1,0 +1,248 @@
+# para-ti
+
+A small, transparent **"For you" feed ranker** in plain TypeScript, with no runtime dependencies.
+
+"Para ti" is Spanish for "for you". The library has two layers:
+
+1. **A staged recommendation pipeline** (`runPipeline`): query hydration → candidate sources → candidate hydration →
+   filters → scorers → selector → side effects, with parallelism, per-stage deadlines, error isolation and per-stage
+   reports for metrics.
+2. **The "Para ti" ranker** built on top of it: a weighted sum of a few interpretable "predicted actions", author
+   diversity, and a **"Why am I seeing this?"** reason for every item.
+
+It is storage-agnostic: you plug in where candidates and viewer data come from; the library decides the order.
+
+> **Credit.** The design is inspired by the open-source recommendation algorithm published by xAI / X
+> ([xai-org/x-algorithm](https://github.com/xai-org/x-algorithm), Apache-2.0): a feed assembled in stages, scored as a
+> weighted sum of predicted actions, and keeping "what can be shown" separate from "in which order". This is an
+> independent TypeScript implementation; no code was copied. See [NOTICE](NOTICE).
+
+## How it works
+
+```
+                 ┌──────────────────────┐
+  query ───────► │ query hydrators      │  who the viewer follows, their history…
+                 │ (parallel)           │  phases: start · beforeSources · withSources
+                 └──────────┬───────────┘
+                            ▼
+                 ┌──────────────────────┐
+                 │ sources (parallel)   │  in-network, out-of-network, popular…
+                 └──────────┬───────────┘  concatenated in declaration order
+                            ▼
+                 ┌──────────────────────┐
+                 │ hydrators (parallel) │  one patch per candidate (topics, counters, signals)
+                 └──────────┬───────────┘
+                            ▼
+                 ┌──────────────────────┐
+                 │ filters (in order)   │  may only remove: already seen, "not interested"…
+                 └──────────┬───────────┘
+                            ▼
+                 ┌──────────────────────┐
+                 │ scorers (in order)   │  weighted sum of predicted actions + reason
+                 └──────────┬───────────┘
+                            ▼
+                 ┌──────────────────────┐
+                 │ selector             │  total order + author diversity
+                 └──────────┬───────────┘
+                            ▼
+                        selected ──────► side effects (cache, counters; not awaited)
+```
+
+| Stage           | What it does                                                                                                   | If it fails                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `QueryHydrator` | Completes the query with what is known about the viewer. `withSources` runs alongside sources; `start` at once | Skipped, unless `critical: true`                                                    |
+| `Source`        | Fetches candidates. Several in parallel, concatenated in declaration order                                     | Skipped, unless `critical: true`. If **all** sources fail, the pipeline fails       |
+| `Hydrator`      | Adds data to every candidate (one patch per candidate, same length and order)                                  | Skipped (candidates stay without that data), unless `critical: true`                |
+| `Filter`        | Removes candidates, in order. Adding, repeating or reordering is a contract violation (`StageContract`)        | **Critical by default** (it may protect something); `critical: false` skips it      |
+| `Scorer`        | Scores (and explains), in order                                                                                | Always critical                                                                     |
+| `Selector`      | Final order (score, diversity) and optional truncation                                                         | Always critical                                                                     |
+| `SideEffect`    | Does something with the result without delaying it                                                             | Reported, never thrown                                                              |
+
+`runPipeline` returns the selected items, one `StageReport` per stage (name, kind, status, milliseconds, candidates in
+and out, error label) and `degraded: true` when a non-critical stage was skipped. Reports never contain ids or error
+messages, only the error name and code, so they can go straight to metrics and logs. Query hydrators,
+sources and hydrators accept `timeoutMs`; a stage that misses its deadline counts as failed (`StageTimeout`).
+Every stage can opt out per request with `enabled(query)`; if `enabled` throws, that is a stage failure, never a silent skip.
+
+## Scoring
+
+Each candidate gets four components in `[0, 1]` and a score that is their weighted sum
+(`weightedSum`, summed in a fixed order so results are reproducible bit for bit on a given JavaScript engine; see
+`test/golden.test.ts`):
+
+| Action           | Estimates                                                          | Signed in | Anonymous |
+| ---------------- | ------------------------------------------------------------------ | --------: | --------: |
+| `affinity` (A)   | that you engage with the author: `1 − e^(−points/5)`               |      0.40 |         0 |
+| `engagement` (E) | that the post engages people: interaction rate with a Bayesian prior |      0.25 |      0.50 |
+| `freshness` (F)  | that it is still of interest: half-life of 36 h                    |      0.25 |      0.50 |
+| `topic` (T)      | that the topic is one of yours (share of your top tag)             |      0.10 |         0 |
+
+Then:
+
+- **Already seen:** the score is multiplied by `0.7` per time the viewer already saw the post, and posts seen
+  `maxSeen` (3) times or more are filtered out.
+- **Author diversity:** at most `maxSameAuthorRun` (1) consecutive posts per author and `maxPerAuthorInWindow` (3)
+  per author in any `authorWindow` (10) consecutive posts, as long as there is an alternative. Nothing is removed.
+- **Deterministic:** no clock (`now` is part of the query), no randomness, and ties are broken by date, then id.
+
+All weights and constants live in [`src/para-ti/config.ts`](src/para-ti/config.ts). They are code constants on
+purpose: changing them is a product decision that deserves a reviewed pull request. When a trained model is
+available, the components can become real probabilities (like, comment, watch to the end, "not interested" with a
+negative weight…) and nothing else in the pipeline changes.
+
+### Supported signals
+
+| Signal                          | Where it goes                         | Effect                                                         |
+| ------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
+| follows, subscriptions          | `ParaTiQuery.followed` / `subscribed` | affinity; reason `follows` / `subscribed`                      |
+| likes, comments, saves, tips    | `ParaTiQuery.authorInteractions`      | affinity towards the author                                    |
+| post counters                   | `Candidate.likes/comments/saves/tips/views` | engagement                                             |
+| topic profile                   | `ParaTiQuery.tagProfile`              | topic match; reason `topic`                                    |
+| times already seen              | `Candidate.seen`                      | decay and `seen` filter                                        |
+| qualified views (watch time)    | `Candidate.qualifiedViews`            | engagement (worth half a like)                                 |
+| "See less of @author"           | `ParaTiQuery.seeLessAuthors`          | lowers affinity and score; fades with a 30-day half-life       |
+| "Not interested"                | `ParaTiCandidate.notInterested`       | removes the post                                               |
+
+The last three are optional engagement signals and only apply when the query has `signals: true`. Without them the
+score is exactly the same as before, bit for bit.
+
+**Blocked and muted authors** are not a ranking signal: exclude them in your sources or add your own `Filter`; the
+ranker does not know about them.
+
+### "Why am I seeing this?"
+
+Every selected item carries a `FeedReason` computed from the same components that decide the order: `subscribed`,
+`follows`, or the component that contributes the most (`author_affinity`, `topic` with the tag and its origin,
+`popular`, `recent`). Anonymous viewers only get `popular` or `recent`. Your client renders the text.
+
+## Quick start
+
+Install: `npm install github:jobchain/para-ti`
+
+Not published to npm yet: npm installs it from git and builds `dist/` through the `prepare` script. From a local clone,
+`npm install ../para-ti` works too.
+
+ESM only, with type declarations. Node.js 24 or later (or any ES2022 runtime with `setTimeout`).
+
+```ts
+import {
+  anonymousQuery,
+  PARA_TI_DEFAULTS,
+  type ParaTiCandidate,
+  type ParaTiQuery,
+  paraTiRankingStages,
+  runPipeline,
+  tagsOf,
+} from '@jobchain/para-ti'
+
+const now = new Date('2026-01-15T12:00:00Z')
+const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000)
+
+// Candidates normally come from your storage; here they live in memory.
+function post(id: string, authorId: string, ageHours: number, extra: Partial<ParaTiCandidate> = {}): ParaTiCandidate {
+  const topics = extra.topics ?? []
+  return {
+    id,
+    authorId,
+    publishedAt: hoursAgo(ageHours),
+    likes: 0,
+    comments: 0,
+    saves: 0,
+    tips: 0,
+    views: 0,
+    seen: 0,
+    topics,
+    genres: [],
+    tags: tagsOf(topics, [], undefined),
+    ...extra,
+  }
+}
+
+const posts: ParaTiCandidate[] = [
+  post('p1', 'alice', 30),
+  post('p2', 'alice', 2),
+  post('p3', 'bob', 72, { topics: ['jazz'], views: 300, likes: 3 }),
+  post('p4', 'carol', 48, { views: 400, likes: 80, comments: 20 }),
+  post('p5', 'dave', 3, { seen: 3 }),
+]
+
+// What you know about the viewer: they follow alice and like jazz.
+const query: ParaTiQuery = {
+  ...anonymousQuery(now),
+  viewerId: 'viewer-1',
+  personalised: true,
+  followed: new Set(['alice']),
+  tagProfile: new Map([['jazz', 4]]),
+}
+
+const result = await runPipeline(
+  {
+    sources: [{ name: 'in-memory', fetch: async () => posts }],
+    ...paraTiRankingStages(PARA_TI_DEFAULTS),
+  },
+  query,
+)
+
+export const feed = result.selected.map(({ candidate, reason }) => `${candidate.id} by ${candidate.authorId}: ${reason?.code}`)
+console.log(feed.join('\n'))
+// Output (p5 is gone: the viewer already saw it 3 times; alice's two posts are kept apart):
+// p2 by alice: follows
+// p4 by carol: popular
+// p1 by alice: follows
+// p3 by bob: topic
+```
+
+Run it with `npm run example`. A real deployment replaces the in-memory source with its own sources and hydrators
+(see [`src/core/stages.ts`](src/core/stages.ts)) and reuses `paraTiRankingStages` for the ranking part.
+
+**Your own fields.** `ParaTiQuery` and `ParaTiCandidate` can be extended (`interface MyCandidate extends
+ParaTiCandidate { title: string }`). Every stage factory is generic, so pass your types once and they flow through to
+the result: `paraTiRankingStages<MyQuery, MyCandidate>(PARA_TI_DEFAULTS)`.
+
+## Public API
+
+Everything exported from the package entry point ([`src/index.ts`](src/index.ts), an explicit list) is the public API
+and follows semantic versioning; before 1.0, breaking changes bump the minor version and are listed in the
+[CHANGELOG](CHANGELOG.md). Anything else under `src/` (individual scoring helpers, internal constants) is an
+implementation detail: read it, but do not import it by path.
+
+## What this library does NOT include
+
+- **Storage.** No database, cache or queue code. Sources and hydrators are yours.
+- **Event collection.** It does not collect impressions, clicks or watch time; it only reads the aggregates you pass in.
+- **Blocking and muting.** The ranker does not know about blocked or muted authors: exclude them in your sources or
+  add your own `Filter`.
+- **A trained model.** The components are interpretable heuristics; the weighted-sum design leaves room for one.
+
+## Privacy
+
+Events stay on your servers: the library has no network code, no telemetry and no dependencies, so it never sends
+data anywhere. Stage reports carry names, timings and counts, never ids or error messages.
+
+## Development
+
+Development needs Node.js 24 or later; CI runs on Node.js 24 and 26.
+
+```sh
+npm ci
+npm test               # compiles with tsc and runs node:test
+npm run typecheck
+npm run build          # emits dist/ (JS + .d.ts)
+npm run check:history  # before a push or release: the same scan over the whole git history
+```
+
+The only dev dependencies are `typescript` and `@types/node`. `test/boundary.test.ts` keeps `src/` self-contained (no
+imports from outside `src/`, no Node-only globals, no runtime dependencies) and scans every published file for
+references that have no place in a generic library (storage engines, server frameworks, internal hosts, paths and
+flag names, credentials, addresses). That test only sees the current files;
+`npm run check:history` applies the same rules to every version of every file and to every commit message, because a
+push publishes the whole history.
+
+## Contributing
+
+Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability,
+follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
+## License
+
+[Apache License 2.0](LICENSE). Copyright 2026 Jobchain GmbH. See [NOTICE](NOTICE) for attributions.

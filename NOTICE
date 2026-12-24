@@ -1,0 +1,22 @@
+para-ti
+Copyright 2026 Jobchain GmbH
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Design attribution
+------------------
+The architecture of this library (a recommendation feed assembled in stages:
+query hydration, candidate sources, candidate hydration, filters, scorers
+computing a weighted sum of predicted actions, author diversity and selection)
+is inspired by the open-source "x-algorithm" project published by xAI / X:
+
+    https://github.com/xai-org/x-algorithm
+
+That project is licensed under the Apache License, Version 2.0, and its
+copyright belongs to its respective authors and owners as stated in that
+repository. No source code from x-algorithm is included in this product:
+para-ti is an independent implementation in TypeScript written from the
+published design ideas.
+
+"X" and "xAI" are trademarks of their respective owners. Their mention here is
+for attribution only and does not imply endorsement.
