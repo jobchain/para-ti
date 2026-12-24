@@ -1,9 +1,16 @@
 {
   "name": "@jobchain/para-ti",
   "version": "0.1.0",
-  "private": true,
   "description": "Staged recommendation pipeline and a transparent \"For you\" feed ranker in plain TypeScript, with no runtime dependencies.",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jobchain/para-ti.git"
+  },
+  "homepage": "https://github.com/jobchain/para-ti#readme",
+  "bugs": {
+    "url": "https://github.com/jobchain/para-ti/issues"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

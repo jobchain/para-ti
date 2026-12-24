@@ -20,3 +20,9 @@ All notable changes to this project are documented in this file. The format foll
 - Tests with `node:test`, including golden values, determinism and a runnable README example.
 - `npm run check:history`: the boundary scan applied to the whole git history and commit messages.
 - Continuous integration on GitHub Actions with Node.js 24 and 26. Requires Node.js 24 or later.
+
+### Packaging
+
+- Package metadata (`repository`, `homepage`, `bugs`) and the "Stable names" contract in the README: stage names,
+  the `section:` tag prefix and the reason codes are covered by semver and pinned by `test/public-api.test.ts`.
+- ESM only; CommonJS consumers on Node.js 24 or later load it with `require()` (checked in CI).
