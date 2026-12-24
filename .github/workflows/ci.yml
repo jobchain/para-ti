@@ -33,4 +33,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # CommonJS consumers load the package with require(): this fails if a top-level await or anything else that
+      # require() cannot load ever reaches dist/.
+      - name: require() from CommonJS
+        run: node -e "const m = require('./dist/index.js'); if (typeof m.runPipeline !== 'function') process.exit(1)"
       - run: npm run example

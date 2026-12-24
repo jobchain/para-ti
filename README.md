@@ -122,7 +122,9 @@ Install: `npm install github:jobchain/para-ti`
 Not published to npm yet: npm installs it from git and builds `dist/` through the `prepare` script. From a local clone,
 `npm install ../para-ti` works too.
 
-ESM only, with type declarations. Node.js 24 or later (or any ES2022 runtime with `setTimeout`).
+ESM only, with type declarations. Node.js 24 or later (or any ES2022 runtime with `setTimeout`). CommonJS projects
+load it with `require('@jobchain/para-ti')`: Node.js 24 can `require()` an ES module, and the package has no top-level
+`await` (CI checks it).
 
 ```ts
 import {
@@ -205,6 +207,21 @@ Everything exported from the package entry point ([`src/index.ts`](src/index.ts)
 and follows semantic versioning; before 1.0, breaking changes bump the minor version and are listed in the
 [CHANGELOG](CHANGELOG.md). Anything else under `src/` (individual scoring helpers, internal constants) is an
 implementation detail: read it, but do not import it by path.
+
+### Stable names
+
+Some values are visible to callers even though they are not exported symbols, and callers do depend on them (stage
+reports feed metrics and dashboards; tags end up in stored profiles). They are part of the same contract: changing
+one is a breaking change.
+
+| What                                       | Value                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------- |
+| Stage names (`StageReport.name`)           | `seen` and `not-interested` (filters), `weighted-sum` (scorer), `author-diversity` (selector) |
+| Section tag prefix (`SECTION_TAG_PREFIX`)  | `section:`                                                                  |
+| Reason codes (`FeedReasonCode`)            | `subscribed`, `follows`, `author_affinity`, `topic`, `popular`, `recent`    |
+
+`test/public-api.test.ts` pins them. Error messages are not part of the contract: match errors with `instanceof` or
+their `name`, never by message.
 
 ## What this library does NOT include
 
