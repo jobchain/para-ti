@@ -1,6 +1,6 @@
 {
   "name": "@jobchain/para-ti",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Staged recommendation pipeline and a transparent \"For you\" feed ranker in plain TypeScript, with no runtime dependencies.",
   "license": "Apache-2.0",
   "repository": {
