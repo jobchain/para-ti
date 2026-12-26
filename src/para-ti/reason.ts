@@ -62,3 +62,14 @@ function bestTopic(candidate: ParaTiCandidate, profile: ReadonlyMap<string, numb
   }
   return { topic: bestTag, topicKind: candidate.topics.includes(bestTag) ? 'topic' : 'genre' }
 }
+
+/**
+ * The reason for a post of a second, OLDER list ranked separately and appended after the main one (for example when
+ * the main time window runs short of candidates). Such a post is not `recent`, even if freshness was what won inside
+ * its own list: it falls back to the next reason that can be explained, as `explain` does when `topic` wins without a
+ * tag, and without freshness that is `popular`. A missing reason becomes `popular` too; any other reason is returned
+ * as it is (the same object).
+ */
+export function tailReason(reason: FeedReason | null): FeedReason {
+  return reason === null || reason.code === 'recent' ? { code: 'popular' } : reason
+}

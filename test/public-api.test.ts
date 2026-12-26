@@ -13,17 +13,26 @@ const RUNTIME_EXPORTS = [
   'PARA_TI_WEIGHTS',
   'PipelineError',
   'SECTION_TAG_PREFIX',
+  'SEEN_BUCKET_HOURS_ALLOWED',
+  'SEEN_BUCKET_HOURS_DEFAULT',
   'StageContractError',
   'StageTimeoutError',
   'anonymousQuery',
+  'compareRepresentatives',
+  'contentKeyOf',
   'contributions',
+  'countSeenBuckets',
   'diversitySelector',
   'explain',
+  'isSeenBucketHours',
   'notInterestedFilter',
+  'oneContentOnceFilter',
   'paraTiRankingStages',
   'runPipeline',
   'seeLessStrength',
+  'seenBucketOf',
   'seenFilter',
+  'tailReason',
   'tagsOf',
   'weightedScorer',
   'weightedSum',
@@ -51,6 +60,15 @@ describe('stable names', () => {
       ['weighted-sum'],
     )
     assert.strictEqual(stages.selector.name, 'author-diversity')
+  })
+
+  it('keeps the name of the one-content-once filter (not part of the ranking stages)', () => {
+    assert.strictEqual(api.oneContentOnceFilter(api.PARA_TI_DEFAULTS.maxSeen).name, 'one-content-once')
+  })
+
+  it('keeps the seen bucket lengths and their default', () => {
+    assert.deepStrictEqual(api.SEEN_BUCKET_HOURS_ALLOWED, [1, 2, 3, 4, 6, 8, 12, 24])
+    assert.strictEqual(api.SEEN_BUCKET_HOURS_DEFAULT, 6)
   })
 
   it('keeps the section tag prefix', () => {
