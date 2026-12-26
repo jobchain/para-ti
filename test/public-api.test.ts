@@ -66,9 +66,12 @@ describe('stable names', () => {
     assert.strictEqual(api.oneContentOnceFilter(api.PARA_TI_DEFAULTS.maxSeen).name, 'one-content-once')
   })
 
-  it('keeps the seen bucket lengths and their default', () => {
-    assert.deepStrictEqual(api.SEEN_BUCKET_HOURS_ALLOWED, [1, 2, 3, 4, 6, 8, 12, 24])
-    assert.strictEqual(api.SEEN_BUCKET_HOURS_DEFAULT, 6)
+  it('accepts at least these seen window lengths (the default is not part of the contract)', () => {
+    for (const hours of [1, 2, 3, 4, 6, 8, 12, 24]) {
+      assert.ok(api.isSeenBucketHours(hours), String(hours))
+      assert.ok(api.SEEN_BUCKET_HOURS_ALLOWED.includes(hours), String(hours))
+    }
+    assert.ok(api.isSeenBucketHours(api.SEEN_BUCKET_HOURS_DEFAULT))
   })
 
   it('keeps the section tag prefix', () => {

@@ -14,7 +14,7 @@
 export const SEEN_BUCKET_HOURS_ALLOWED: readonly number[] = Object.freeze([1, 2, 3, 4, 6, 8, 12, 24])
 
 /** A reasonable default window length (hours): a starting point, tune it for your product. */
-export const SEEN_BUCKET_HOURS_DEFAULT = 6
+export const SEEN_BUCKET_HOURS_DEFAULT: number = 6
 
 const HOUR_MS = 3600_000
 

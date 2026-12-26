@@ -76,6 +76,13 @@ describe('compareRepresentatives', () => {
     assert.ok(compareRepresentatives(query, copy('r', original, 'sam'), original) < 0)
   })
 
+  it('your network only counts on a personalised query', () => {
+    const query = { ...personal({ followed: new Set(['fred']), subscribed: new Set(['sam']) }), personalised: false }
+    assert.ok(compareRepresentatives(query, original, copy('r', original, 'fred')) < 0)
+    assert.ok(compareRepresentatives(query, original, copy('r', original, 'sam')) < 0)
+    assert.deepStrictEqual(ids(run(query, [copy('r', original, 'fred'), original])), ['o'])
+  })
+
   it('is antisymmetric and an invalid date counts as the epoch (never NaN)', () => {
     const query = personal()
     const broken = copy('x', original, 'zoe', { publishedAt: new Date(Number.NaN) })
@@ -148,11 +155,54 @@ describe('oneContentOnceFilter', () => {
     kept.forEach((item, index) => assert.strictEqual(item, candidates[index]))
   })
 
-  it('two candidates with the same id are one content; the same object listed twice is kept once', () => {
-    const twin = candidate('a', { publishedAt: hoursAgo(1) })
-    assert.deepStrictEqual(run(personal(), [candidate('a'), twin]), [twin])
-    const once = candidate('b', { seen: 2 })
-    assert.deepStrictEqual(run(personal(), [once, once]), [once])
+  it('the same post from two sources (same id, two objects) is not a copy: without copies, nothing changes', () => {
+    const fromOne = candidate('a', { seen: 2 })
+    const fromTwo = candidate('a', { seen: 2 })
+    // Only `seen` would keep both (2 < 3): so does this filter.
+    const kept = run(personal(), [fromOne, fromTwo])
+    assert.strictEqual(kept.length, 2)
+    assert.strictEqual(kept[0], fromOne)
+    assert.strictEqual(kept[1], fromTwo)
+    const same = candidate('b', { seen: 2 })
+    assert.deepStrictEqual(run(personal(), [same, same]), [same, same])
+  })
+
+  it('a post listed twice plus a copy: "already seen" counts the post once, and one candidate stays', () => {
+    const first = { ...original, seen: 2 }
+    const second = { ...original, seen: 2 }
+    const repost = copy('r1', original, 'ann', { seen: 0 })
+    // 2 (highest of "o") + 0 ("r1") = 2 < 3: it stays (summing every object would give 4 and drop it).
+    assert.deepStrictEqual(run(personal(), [first, repost, second]), [first])
+    // The highest `seen` of each id counts: 2 (o) + 1 (r1) = 3 ⇒ the whole group goes.
+    assert.deepStrictEqual(run(personal(), [first, copy('r1', original, 'ann', { seen: 1 }), { ...original, seen: 0 }]), [])
+  })
+
+  it('duplicates in any order: the same id is chosen, and of that id the first object to arrive, kept once', () => {
+    const query = personal({ followed: new Set(['fred']) })
+    const repostA = copy('r1', original, 'fred', { seen: 1 })
+    const repostB = copy('r1', original, 'fred', { seen: 0 })
+    const items = [original, repostA, repostB, original]
+    for (const order of permutations(items)) {
+      const kept = run(query, order)
+      assert.strictEqual(kept.length, 1, ids(order).join(','))
+      assert.strictEqual(kept[0], order.find((item) => item.id === 'r1'))
+    }
+  })
+
+  it('an empty contentId means "no copy": empty ones are not grouped together', () => {
+    const kept = run(personal(), [candidate('a', { contentId: '' }), candidate('b', { contentId: '' })])
+    assert.deepStrictEqual(ids(kept), ['a', 'b'])
+    assert.strictEqual(contentKeyOf({ id: 'a', contentId: '' }), 'a')
+    // And it counts as the original against a real copy.
+    const repost = copy('r1', candidate('a'), 'ann')
+    assert.deepStrictEqual(ids(run(personal(), [repost, candidate('a', { contentId: '' })])), ['a'])
+  })
+
+  it('the one that stays keeps its own `seen` (a filter does not change candidates)', () => {
+    const repost = copy('r1', original, 'ann', { seen: 1 })
+    const kept = run(personal(), [{ ...original, seen: 1 }, repost])
+    assert.strictEqual(kept.length, 1)
+    assert.strictEqual(kept[0].seen, 1)
   })
 
   it('in a pipeline: it keeps the filter contract and, without copies, the ranking is exactly the same', async () => {
