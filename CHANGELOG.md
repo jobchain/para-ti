@@ -10,16 +10,18 @@ Additive release: nothing that existed changes behaviour (the golden values and 
 ### Added
 
 - "One content, once": `oneContentOnceFilter` (stage name `one-content-once`), `compareRepresentatives`,
-  `contentKeyOf` and the `ContentCandidate` type (`contentId` on copies). Groups copies of the same content and keeps
-  one, chosen by a total order independent of arrival order; "already seen" and "Not interested" count per group. Not
-  part of `paraTiRankingStages`: add it before the ranking filters.
+  `contentKeyOf` and the `ContentCandidate` type (`contentId` on copies; an empty one counts as none). Groups copies
+  of the same content and keeps one, chosen by a total order independent of arrival order (being in your network only
+  counts on a personalised query); "already seen" adds the highest count of each distinct id and "Not interested"
+  counts per group, while the candidate that stays keeps its own `seen`. The same post brought twice by different
+  sources is not a copy and is left alone. Not part of `paraTiRankingStages`: add it before the ranking filters.
 - "Already seen" by fixed UTC time windows: `seenBucketOf`, `countSeenBuckets`, `isSeenBucketHours`,
-  `SEEN_BUCKET_HOURS_ALLOWED` (the divisors of 24) and `SEEN_BUCKET_HOURS_DEFAULT` (6). Invalid lengths or times
-  throw a `RangeError`.
+  `SEEN_BUCKET_HOURS_ALLOWED` (the divisors of 24) and `SEEN_BUCKET_HOURS_DEFAULT` (a starting point, not part of the
+  contract). Invalid lengths or times throw a `RangeError`.
 - `tailReason`: the reason for a post of a second, older list appended after the main one (`recent` or no reason
   becomes `popular`).
 - README: "Around the ranker" and "How Jobchain runs it" (the rules the production service applies around the core);
-  the stable names now include `one-content-once` and the allowed window lengths.
+  the stable names now include `one-content-once` and the window lengths that are accepted at least.
 
 ## [0.1.0] - 2026-12-24
 
