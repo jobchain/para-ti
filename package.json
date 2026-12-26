@@ -51,7 +51,7 @@
     "prepublishOnly": "npm run typecheck && npm test && npm run check:history && npm run build"
   },
   "devDependencies": {
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.5",
     "typescript": "5.9.3"
   }
 }
