@@ -3,6 +3,24 @@
 All notable changes to this project are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-26
+
+Additive release: nothing that existed changes behaviour (the golden values and every earlier test are unchanged).
+
+### Added
+
+- "One content, once": `oneContentOnceFilter` (stage name `one-content-once`), `compareRepresentatives`,
+  `contentKeyOf` and the `ContentCandidate` type (`contentId` on copies). Groups copies of the same content and keeps
+  one, chosen by a total order independent of arrival order; "already seen" and "Not interested" count per group. Not
+  part of `paraTiRankingStages`: add it before the ranking filters.
+- "Already seen" by fixed UTC time windows: `seenBucketOf`, `countSeenBuckets`, `isSeenBucketHours`,
+  `SEEN_BUCKET_HOURS_ALLOWED` (the divisors of 24) and `SEEN_BUCKET_HOURS_DEFAULT` (6). Invalid lengths or times
+  throw a `RangeError`.
+- `tailReason`: the reason for a post of a second, older list appended after the main one (`recent` or no reason
+  becomes `popular`).
+- README: "Around the ranker" and "How Jobchain runs it" (the rules the production service applies around the core);
+  the stable names now include `one-content-once` and the allowed window lengths.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added

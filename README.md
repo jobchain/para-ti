@@ -201,6 +201,57 @@ Run it with `npm run example`. A real deployment replaces the in-memory source w
 ParaTiCandidate { title: string }`). Every stage factory is generic, so pass your types once and they flow through to
 the result: `paraTiRankingStages<MyQuery, MyCandidate>(PARA_TI_DEFAULTS)`.
 
+## Around the ranker
+
+Three optional, pure helpers for what usually sits around the ranking stages (all exported since 0.2.0; none of
+them changes `paraTiRankingStages`):
+
+- **One content, once** (`oneContentOnceFilter`, stage name `one-content-once`). If your product has reposts (copies
+  of a post), set `contentId` on each copy (`ContentCandidate`: the id of the original at the start of the chain of
+  copies) after checking the chain in your own hydrator. The filter groups the candidates by content and keeps one
+  per group, in the position it already had, chosen by a total order that does not depend on arrival order
+  (`compareRepresentatives`): by someone you follow or subscribe to (on a copy, whoever reposted it) > the original >
+  the most recent > the greater id. For a group of copies, "already seen" adds up across the copies and "Not
+  interested" on any copy removes the whole group. A content without copies is left alone, so without reposts the
+  result is the same as without the filter. Put it before the ranking filters:
+  `filters: [oneContentOnceFilter(config.maxSeen), ...stages.filters]`.
+- **"Already seen" by time windows** (`seenBucketOf`, `countSeenBuckets`). Count `Candidate.seen` as the number of
+  distinct windows in which a post was served, so that opening the app ten times in one afternoon counts once. Windows
+  are fixed in UTC (`floor(ms / length)`) and their length must divide 24 hours (`SEEN_BUCKET_HOURS_ALLOWED`, default
+  `SEEN_BUCKET_HOURS_DEFAULT` = 6, so edges fall at 00, 06, 12 and 18 h UTC); anything else throws a `RangeError`.
+- **Reason for a second, older list** (`tailReason`). If you rank a second list of older posts and append it after the
+  main one, its posts are not `recent`: `tailReason` turns `recent` (or a missing reason) into `popular` and leaves
+  every other reason as it is.
+
+## How Jobchain runs it
+
+Jobchain uses this package for its "Para ti" feed (news, videos and audio). Around the core, the service applies
+these rules; the numbers are its current configuration:
+
+- **Posts limited by the risk analysis are not recommended.** Every post is analysed for risk after it is published;
+  a high-risk post is limited: it never enters "Para ti" (personal or anonymous), but stays on the author's profile,
+  in the following feed and when opened directly. Each page is checked again when served, because the analysis may
+  finish after the ranking.
+- **Blocks in both directions, also with the original author of a repost.** Nobody you blocked or who blocked you is
+  recommended to you, neither as the author nor, on a repost, as the author of the original. A repost is only
+  recommended after checking its whole chain of copies up to the original (at most 5 hops): every post in it still
+  exists, is published, not hidden, not limited, still public and not by an excluded author. If the check fails, the
+  reposts are dropped and the rest of the feed is served.
+- **One content, once**, with `oneContentOnceFilter` as described above.
+- **"Already seen" = distinct 6-hour windows.** A post served to you in 3 different 6-hour UTC windows is no longer
+  recommended (each earlier window multiplies its score by 0.7). With the optional engagement signals on, for people
+  whose app reports impressions, each real impression counts instead.
+- **A second list behind the first.** If fewer than 100 candidates are left after the filters in the 14-day window, a
+  second list with the posts from before the window, up to 60 days old, is ranked separately with the same stages
+  and appended after it; it never repeats a candidate of the first list, and its posts are never `recent`
+  (`tailReason`).
+- **Audio: 168-hour half-life** for freshness (36 hours everywhere else).
+- **Signal retention.** Dwell time and playback progress: 3 days. Impressions: 63 days (60 days, the oldest post that
+  can be shown, plus margins). "Not interested" and "See less of @author": 90 days. The history of posts served to
+  you: 90 days, and it is erased with the rest of your signals when you delete your account.
+- **Metrics only with totals.** Logs and metrics carry counts, timings and aggregated reasons, never the ids of people,
+  posts or authors.
+
 ## Public API
 
 Everything exported from the package entry point ([`src/index.ts`](src/index.ts), an explicit list) is the public API
@@ -216,7 +267,8 @@ one is a breaking change.
 
 | What                                       | Value                                                                       |
 | ------------------------------------------ | --------------------------------------------------------------------------- |
-| Stage names (`StageReport.name`)           | `seen` and `not-interested` (filters), `weighted-sum` (scorer), `author-diversity` (selector) |
+| Stage names (`StageReport.name`)           | `seen` and `not-interested` (filters), `weighted-sum` (scorer), `author-diversity` (selector); `one-content-once` (`oneContentOnceFilter`) |
+| Seen window lengths                        | `SEEN_BUCKET_HOURS_ALLOWED` = 1, 2, 3, 4, 6, 8, 12, 24 (default 6)          |
 | Section tag prefix (`SECTION_TAG_PREFIX`)  | `section:`                                                                  |
 | Reason codes (`FeedReasonCode`)            | `subscribed`, `follows`, `author_affinity`, `topic`, `popular`, `recent`    |
 
