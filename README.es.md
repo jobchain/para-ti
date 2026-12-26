@@ -38,8 +38,8 @@ completa está en inglés en [README.md](README.md).
     ventana llegó a su tope de candidatos, sigue justo detrás de su último post); sus posts nunca salen como `recent`
     (la misma regla que `tailReason`);
   - **Audios**: vida media de la frescura de **168 h** (36 h en lo demás);
-  - **retención de señales**: tiempo visto y progreso 3 días; las «vistas de verdad» que salen de ellos (que viste de
-    verdad un post) 90 días; impresiones 63; «No me interesa» y «Ver menos» 90; el historial de posts servidos, 90
+  - **retención de señales**: tiempo visto y progreso 3 días; las «vistas de verdad» que salen de ellos (que viste o
+    leíste de verdad un post) 90 días; impresiones 63; «No me interesa» y «Ver menos» 90; el historial de posts servidos, 90
     días; todo se borra al dar de baja la cuenta;
   - **métricas solo con totales**: los logs y métricas del propio feed llevan recuentos, tiempos y motivos agregados,
     nunca ids de personas, posts ni autores.

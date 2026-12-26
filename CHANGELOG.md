@@ -20,7 +20,7 @@ Additive release: nothing that existed changes behaviour (the golden values and 
   contract). Invalid lengths or times throw a `RangeError`.
 - `tailReason`: the reason for a post of a second, older list appended after the main one (`recent` or no reason
   becomes `popular`).
-- README: "Around the ranker" and "How Jobchain runs it" (the rules the production service applies around the core);
+- README: "Around the ranker" and "How Jobchain runs it" (the rules the service applies around the core);
   the stable names now include `one-content-once` and the window lengths that are accepted at least.
 
 ## [0.1.0] - 2026-12-24
