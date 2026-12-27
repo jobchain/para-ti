@@ -41,13 +41,13 @@ async function versionAt(tag: string): Promise<typeof current> {
 
 const mean = (values: readonly number[]) => values.reduce((total, value) => total + value, 0) / values.length
 
-/** Mean of the paired differences and half the width of its 95 % interval (Student's t, by a series good to 1 %). */
+/** Mean of the paired differences and half the width of its 95 % interval (Student's t: exact up to 4 degrees of freedom, then a series good to 1 %). */
 function paired(a: readonly number[], b: readonly number[]): { mean: number; margin: number } {
   const differences = a.map((value, i) => value - b[i])
   const average = mean(differences)
   const variance = differences.reduce((total, value) => total + (value - average) ** 2, 0) / Math.max(1, differences.length - 1)
   const freedom = differences.length - 1
-  const t = 1.96 + 2.37 / freedom + 2.8 / freedom ** 2
+  const t = [Number.NaN, 12.706, 4.303, 3.182, 2.776][freedom] ?? 1.96 + 2.37 / freedom + 2.8 / freedom ** 2
   return { mean: average, margin: t * Math.sqrt(variance / differences.length) }
 }
 

@@ -28,8 +28,9 @@ To keep it honest:
 - **Tune with some worlds, report others.** The constants of the interest model were tried in this simulator, on seeds
   1–6; the weights of the weighted sum are the published ones, not tuned here. The results below come from seeds that
   were not used before. Keep it that way: if you tune on the reported seeds, choose new ones.
-- **People who barely react.** In `quiet` and `silent` there are ten times fewer likes, comments and saves: a model that only works with
-  enthusiasts would show it there.
+- **People who barely react.** In `quiet` people give ten times fewer likes, comments and saves; in `silent`, moreover,
+  half of them never answer anything. A model that only works with enthusiasts would show it there.
+- **What it does not simulate.** Subscriptions and "See less of @author": only the tests cover them.
 
 ## Columns
 
@@ -37,7 +38,7 @@ To keep it honest:
 | ----------------- | ---------------------------------------------------------------------------------------------------- |
 | `enjoyment`       | average probability that people enjoy what they look at (lower when a topic is repeated)            |
 | `vs baseline %`   | paired difference with the baseline and its 95 % interval over the worlds                            |
-| `rejections/1000` | "Not interested" expected per 1000 posts looked at                                                   |
+| `rejections/1000` | posts per 1000 looked at that annoy enough for a "Not interested", whether or not they say so (in `silent`, half never do) |
 | `topics top10`, `authors top10` | different topics and authors among the first ten                                       |
 | `new authors %`   | share of what is looked at written by authors who joined during the run                             |
 | `cheaters %`      | the same for authors who tag everything or buy likes                                                 |

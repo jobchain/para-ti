@@ -234,6 +234,9 @@ export interface InterestScore {
 /** Takes away the share `strength` of what a factor adds; one that already lowers the post stays as it is. */
 const less = (factor: number, strength: number) => (factor > 1 ? Math.pow(factor, 1 - strength) : factor)
 
+/** Leaves only the share `strength` of what a factor takes away; one that raises the post stays as it is. */
+const spared = (factor: number, strength: number) => (factor < 1 ? Math.pow(factor, strength) : factor)
+
 /** Scores every candidate (same length and order as the input; does not sort). */
 export function interestScores(
   candidates: readonly ParaTiCandidate[],
@@ -252,11 +255,13 @@ export function interestScores(
         : signals.followed.has(candidate.authorId)
           ? INTEREST.followed
           : 1
+    // What was learned never lowers an author they pay for, neither by author nor by topic: subscribing says more than not
+    // reacting. "See less of @author" takes that protection away, as much as it is still in force.
+    const learned = (factor: number) => (relation === INTEREST.subscribed ? spared(factor, seeLess) : factor)
     const factors: InterestFactors = {
-      taste: interests === undefined ? 1 : tasteRatio(candidate.tags, interests),
+      taste: interests === undefined ? 1 : learned(tasteRatio(candidate.tags, interests)),
       // "See less of @author" takes away what the relation and the past reactions ADD (all of it when just requested).
-      // The past never lowers an author they pay for: subscribing says more. "See less" and the topics still do.
-      author: interests === undefined ? 1 : less(Math.max(relation === INTEREST.subscribed ? 1 : 0, authorRatio(candidate.authorId, interests)), seeLess),
+      author: interests === undefined ? 1 : less(learned(authorRatio(candidate.authorId, interests)), seeLess),
       relation: less(relation, seeLess),
       quality: bounded(Math.pow(engagementRate(candidate, usual) / usual, INTEREST.qualityWeight), INTEREST.qualityLimit),
       freshness: Math.pow(freshness(candidate.publishedAt, now, halfLifeHours), INTEREST.freshnessWeight),

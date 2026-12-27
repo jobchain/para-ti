@@ -216,6 +216,28 @@ describe('interest model: people who react little', () => {
     }
   })
 
+  it('what was learned never lowers an author they pay for, by author or by topic, until they ask to see less', () => {
+    const paid = { authorId: 'paid', topics: ['chess'] }
+    for (const count of [10, 50, 200]) {
+      const silent = seenAndLiked('chess', count, 0, { authorId: 'paid' })
+      const interests = learnInterests(history(silent, seenAndLiked('jazz', 90, 30), { rejections: silent.shown.slice(0, 5) }))
+      const ratio = (options: Partial<ParaTiQuery>) => {
+        const [mine, stranger] = interestScores([post('1', paid), post('2')], viewer({ interests, ...options }), NOW, 36)
+        return mine.score / stranger.score
+      }
+      const subscribed = new Set(['paid'])
+      assertClose(ratio({ subscribed }), INTEREST.subscribed, 9)
+      assert.ok(ratio({}) < 1, 'somebody who does not pay for them does get less')
+      const strengths = [0, 0.1, 0.25, 0.5, 0.75, 1].map((strength) => ratio({ subscribed, seeLessAuthors: new Map([['paid', strength]]) }))
+      for (let i = 1; i < strengths.length; i++) assert.ok(strengths[i] < strengths[i - 1], strengths.join(' '))
+      assertClose(strengths[5], ratio({ seeLessAuthors: new Map([['paid', 1]]) }), 9)
+    }
+    // What they do like still raises it.
+    const fan = learnInterests(history(seenAndLiked('chess', 40, 30, { authorId: 'paid' }), seenAndLiked('golf', 40, 1)))
+    const [loved, plain] = interestScores([post('1', paid), post('2')], viewer({ interests: fan, subscribed: new Set(['paid']) }), NOW, 36)
+    assert.ok(loved.score > 1.5 * INTEREST.subscribed * plain.score)
+  })
+
   it('"Not interested" teaches to who never reacts and to who reacts a lot', () => {
     const after = (count: number, liked: number, times: number) => {
       const base = looked(count, liked)

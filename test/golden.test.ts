@@ -187,12 +187,12 @@ const ANONYMOUS_GOLDEN: string[] = [
   'g08 0.16389837511144656 recent',
 ]
 const INTEREST_GOLDEN: string[] = [
+  'g05 2.5326169800219445 subscribed',
   'g03 2.2643897774829105 follows',
-  'g05 1.8313122930037709 subscribed',
+  'g04 1.5141053720560247 subscribed',
   'g02 1.6772984490127627 follows',
-  'g04 1.2184598955167387 subscribed',
-  'g01 1.6506386493567358 follows',
   'g07 0.9945462415145457 recent',
+  'g01 1.6506386493567358 follows',
   'g12 0.8880550145036724 follows',
   'g10 0.6126001154641545 popular',
   'g06 0.42503309391422284 recent',

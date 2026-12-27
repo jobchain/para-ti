@@ -14,7 +14,8 @@ Additive release: the weighted sum does not change (its golden values and tests 
   viewer, measured as reactions divided by times shown, instead of adding up counts. It fixes two faults of the weighted
   sum: the section hid the topic, and what was shown a lot looked like a favourite. "Not interested" answers can teach
   about the topic and the author, and tastes fade with a 45-day half-life. Taste and author together, and quality, have
-  an upper and a lower limit; not reacting never lowers an author the viewer is subscribed to.
+  an upper and a lower limit; neither of the first two lowers an author the viewer is subscribed to, unless they asked to
+  see less of them.
 - Topic variety in the selector: `ParaTiConfig.maxPerTopicInWindow` (optional; 4 in `INTEREST_DEFAULTS`, no limit in
   `PARA_TI_DEFAULTS`).
 - `npm run bench`: compares this version with a published one in a simulated network (`bench/`, not part of the package).

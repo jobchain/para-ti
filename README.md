@@ -140,13 +140,14 @@ score = (taste × author) × relation × √quality × freshness^0.3
 | `freshness` | just published                        | the same half-life, softened: with 36 h, the score halves every 120 h                     |
 
 - **No factor wins alone.** `taste` and `author` together multiply or divide by 6 at most, and quality by 2: a viral post
-  never counts for more than twice an average one, and inflating the views of a rival cannot sink them. This limits
+  never counts for more than twice one with the average rate, and inflating the views of a rival cannot sink them. This limits
   bought likes, it does not detect them: catch those before the counters reach the ranker.
 - **Little history, little opinion.** Ten times shown weigh as much as what is assumed without evidence, and more are
   needed the less you react: silence says little about somebody who only looks. A new viewer gets follows, quality and
   freshness; a new author starts at 1, not below.
-- **What you pay for stays.** Your past never lowers the `author` factor of somebody you are subscribed to; "See less of
-  @author" and your taste for the topic still do.
+- **What you pay for stays.** What was learned about you (`taste` and `author`) can raise the posts of somebody you are
+  subscribed to, never lower them. Nor do your "Not interested" answers, beyond hiding their own post: to get less of an
+  author you pay for, there is "See less of @author". Age, low quality and "already seen" lower them as any other post.
 - **Tastes change.** What you were shown and did loses half its weight every 45 days.
 - **"Not interested" teaches** if you pass the `rejections`: it counts as 5 more times shown without a reaction, or
   more if you rarely react, for the author and the topics (for the section, only if the post has no topics). "See less of @author" and "already seen" work as in the weighted sum.
