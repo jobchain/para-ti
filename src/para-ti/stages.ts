@@ -91,7 +91,7 @@ export function diversitySelector<Q extends ParaTiQuery = ParaTiQuery, C extends
       const sorted = [...scored].sort(byScore)
       const items = sorted.map((item) => ({
         authorId: item.candidate.authorId,
-        topics: [...item.candidate.topics, ...item.candidate.genres],
+        topics: rules.maxPerTopicInWindow === undefined ? [] : [...(item.candidate.topics ?? []), ...(item.candidate.genres ?? [])],
         score: item.score,
         item,
       }))

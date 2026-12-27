@@ -227,6 +227,18 @@ describe('Para ti: diversity', () => {
     assert.deepStrictEqual(order(0.6), ['j0', 'g2', 'j1'])
   })
 
+  it('topics: a post without a valid score never passes over a good one', () => {
+    const items = [1, 0.99, 0.98, Number.NaN].map((score, i) => ({ id: `${i}`, authorId: `a${i}`, topics: [i === 3 ? 'golf' : 'jazz'], score }))
+    assert.equal(diversify(items, { ...rules, maxPerTopic: 1, topicFloor: 0.7 }).map((item) => item.id).join(''), '0123')
+  })
+
+  it('topics: the cost stays bounded when everything is about the same topic', () => {
+    const items = Array.from({ length: 10_000 }, (_, i) => ({ authorId: `a${i}`, topics: ['jazz'], score: 1 - i / 1e6 }))
+    const before = process.cpuUsage()
+    assert.equal(diversify(items, { ...rules, maxPerTopic: 4, topicFloor: 0.7 }).length, items.length)
+    assert.ok(process.cpuUsage(before).user < 3_000_000, 'less than 3 s of CPU (without the bound it takes about 7)')
+  })
+
   it('topics: the window slides (a topic is allowed again once its posts leave it)', () => {
     const items = 'JJJGGG'.split('').map((topic, i) => ({ authorId: `a${i}`, topics: [topic], score: 1 }))
     const out = diversify(items, { maxSameAuthorRun: 1, window: 2, maxPerWindow: 1, maxPerTopic: 1 })

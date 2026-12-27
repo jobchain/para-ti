@@ -5,7 +5,7 @@
  *
  * Everything is a RATIO against "the usual": 1 = like any other post, 2 = twice as likely, 0.5 = half. Ratios multiply:
  *
- *   score = taste × author × relation × quality × freshness^w × (decay if already seen, "See less", …)
+ *   score = (taste × author) × relation × quality × freshness^w × (decay if already seen, "See less", …)
  *
  * The important difference with counting likes: what is measured is the RATE, reactions divided by times shown. A topic
  * you were shown 100 times and liked 5 is not a favourite; one you were shown 6 times and liked 4 is.
@@ -29,7 +29,11 @@ export interface ViewerInteraction extends ViewerFact {
   kind: InteractionKind
 }
 
-/** What the viewer was shown and how they reacted. Leave out their own posts: they say nothing about their tastes. */
+/**
+ * What the viewer was shown and how they reacted. Leave out their own posts: they say nothing about their tastes. The
+ * lists must cover the same period: reactions whose "shown" is no longer kept look like a rate of 100 %. Without `shown`
+ * almost nothing can be learned, because a rate needs both parts.
+ */
 export interface ViewerHistory {
   now: Date
   /** Every time a post was shown (or served) to them. One entry per time. */
@@ -67,7 +71,10 @@ const DAY_MS = 24 * 3600_000
  */
 export function learnInterests(history: ViewerHistory): ViewerInterests {
   const weightOf = (at: Date) => Math.pow(2, -Math.max(0, (history.now.getTime() - at.getTime()) / DAY_MS) / INTEREST.halfLifeDays)
-  const interactions = latestOnce(history.interactions, (fact) => fact.kind)
+  const interactions = latestOnce(
+    history.interactions.filter((fact) => Object.hasOwn(AFFINITY_POINTS, fact.kind)),
+    (fact) => fact.kind,
+  )
   const shown = inOrder(history.shown.filter(hasDate))
   const shownIds = new Set(shown.map((fact) => fact.postId))
   const elsewhere = latestOnce(
@@ -114,72 +121,94 @@ function tally(map: Map<string, Tally>, key: string): Tally {
 
 const hasDate = (fact: ViewerFact) => Number.isFinite(fact.at.getTime())
 
-/** Oldest first, then by post: a fixed order, so the floating point sums are reproducible. */
+/** Oldest first, then by everything else: a total order, so the floating point sums are reproducible. */
+function compareFacts(a: ViewerFact, b: ViewerFact): number {
+  return a.at.getTime() - b.at.getTime() || compareText(keyOf(a), keyOf(b))
+}
+
+const keyOf = (fact: ViewerFact & { kind?: string }) => JSON.stringify([fact.postId, fact.kind ?? '', fact.authorId, [...fact.tags].sort()])
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
 function inOrder<F extends ViewerFact>(facts: readonly F[]): F[] {
-  return [...facts].sort((a, b) => a.at.getTime() - b.at.getTime() || (a.postId < b.postId ? -1 : a.postId > b.postId ? 1 : 0))
+  return [...facts].sort(compareFacts)
 }
 
 function latestOnce<F extends ViewerFact>(facts: readonly F[], kindOf: (fact: F) => string): F[] {
   const latest = new Map<string, F>()
-  for (const fact of facts) {
-    if (!hasDate(fact)) continue
-    const key = `${kindOf(fact)}:${fact.postId}`
-    const known = latest.get(key)
-    if (known === undefined || fact.at.getTime() > known.at.getTime()) latest.set(key, fact)
+  for (const fact of inOrder(facts.filter(hasDate))) {
+    latest.set(`${kindOf(fact)}:${fact.postId}`, fact)
   }
   return inOrder([...latest.values()])
 }
 
 const isSection = (tag: string) => tag.startsWith(SECTION_TAG_PREFIX)
 
+/**
+ * How many times something has to be shown to this viewer to be worth as much as the assumption. What gives evidence is
+ * the number of reactions one would EXPECT: with one reaction per 100 posts, ten posts without any mean nothing.
+ */
+function evidenceNeeded(interests: ViewerInterests): number {
+  return INTEREST.evidence * Math.max(1, INTEREST.usualRate / interests.usualRate)
+}
+
 /** Reaction rate of a tag, pulled towards `prior` while there is little evidence. */
 function rateOf(tag: string, prior: number, interests: ViewerInterests): number {
   const evidence = interests.tags.get(tag)
-  return ((evidence?.reactions ?? 0) + prior * INTEREST.evidence) / ((evidence?.shown ?? 0) + INTEREST.evidence)
+  const needed = evidenceNeeded(interests)
+  return ((evidence?.reactions ?? 0) + prior * needed) / ((evidence?.shown ?? 0) + needed)
 }
 
 /**
  * Taste: the rate of the post's topics and genres against the usual one. With little evidence about a topic it stays
  * near the rate of the post's section, and that one near the usual rate: person → section → topic. So the section
  * only speaks for what is not known about the topic and can never hide it. Several topics are averaged (geometric
- * mean): tagging a post with everything gives an average post, not one that matches everybody.
+ * mean, each with the weight of its evidence): tagging a post with everything gives an average post, not one that
+ * matches everybody, and adding invented tags changes nothing.
  */
 export function tasteRatio(tags: readonly string[], interests: ViewerInterests): number {
-  const bySection = averageRate(tags.filter(isSection), interests.usualRate, interests)
-  const byTopic = averageRate(
+  return topicRate(tags, sectionRate(tags, interests), interests) / interests.usualRate
+}
+
+const sectionRate = (tags: readonly string[], interests: ViewerInterests) => averageRate(tags.filter(isSection), interests.usualRate, interests)
+const topicRate = (tags: readonly string[], bySection: number, interests: ViewerInterests) =>
+  averageRate(
     tags.filter((tag) => !isSection(tag)),
     bySection,
     interests,
   )
-  return byTopic / interests.usualRate
-}
 
 function averageRate(tags: readonly string[], prior: number, interests: ViewerInterests): number {
-  if (tags.length === 0) {
-    return prior
-  }
+  const needed = evidenceNeeded(interests)
   let sum = 0
+  let weights = 0
   // In a fixed order, so that the same tags in another order give the same number bit for bit.
-  for (const tag of [...tags].sort()) sum += Math.log(rateOf(tag, prior, interests))
-  return Math.exp(sum / tags.length)
+  for (const tag of [...new Set(tags)].sort()) {
+    const shown = interests.tags.get(tag)?.shown ?? 0
+    const weight = shown / (shown + needed)
+    sum += weight * Math.log(rateOf(tag, prior, interests))
+    weights += weight
+  }
+  return weights === 0 ? prior : Math.exp(sum / weights)
 }
 
 /** Author: reactions against the ones expected from what they write about. Unknown author = 1 (nobody starts below). */
 export function authorRatio(authorId: string, interests: ViewerInterests): number {
   const evidence = interests.authors.get(authorId)
-  const prior = INTEREST.evidence * interests.usualRate
+  const prior = evidenceNeeded(interests) * interests.usualRate
   return ((evidence?.reactions ?? 0) + prior) / ((evidence?.shown ?? 0) + prior)
 }
 
 /**
- * Bounds a ratio smoothly between 0 and `limit` keeping 1 where it is: no single signal (a viral post, a group of
- * friends that likes everything) can outweigh all the others.
+ * Bounds a ratio smoothly between `1 / limit` and `limit`; near 1 it stays as it is. No single signal (a viral post, a
+ * group of friends that likes everything, a rival who inflates the views) can outweigh all the others, up or down.
  */
 export function bounded(ratio: number, limit: number): number {
-  return (limit * ratio) / (ratio + limit - 1)
+  const most = Math.log(limit)
+  return Math.exp(most * Math.tanh(Math.log(ratio) / most))
 }
 
 export interface InterestFactors {
+  /** Not bounded one by one: together they are, by `INTEREST.personalLimit`. */
   taste: number
   author: number
   /** Following or subscribed. */
@@ -192,6 +221,9 @@ export interface InterestScore {
   score: number
   factors: InterestFactors
 }
+
+/** Takes away the share `strength` of what a factor adds; one that already lowers the post stays as it is. */
+const less = (factor: number, strength: number) => (factor > 1 ? Math.pow(factor, 1 - strength) : factor)
 
 /** Scores every candidate (same length and order as the input; does not sort). */
 export function interestScores(
@@ -212,17 +244,17 @@ export function interestScores(
           ? INTEREST.followed
           : 1
     const factors: InterestFactors = {
-      taste: interests === undefined ? 1 : bounded(tasteRatio(candidate.tags, interests), INTEREST.personalLimit),
-      // "See less of @author" takes away what the relation and the past reactions add (all of it when just requested).
-      author: interests === undefined ? 1 : Math.pow(bounded(authorRatio(candidate.authorId, interests), INTEREST.personalLimit), 1 - seeLess),
-      relation: Math.pow(relation, 1 - seeLess),
-      quality: bounded(engagementRate(candidate, usual) / usual, INTEREST.qualityLimit),
+      taste: interests === undefined ? 1 : tasteRatio(candidate.tags, interests),
+      // "See less of @author" takes away what the relation and the past reactions ADD (all of it when just requested).
+      // Silence never lowers an author they pay for: subscribing says more than not reacting.
+      author: interests === undefined ? 1 : less(Math.max(relation === INTEREST.subscribed ? 1 : 0, authorRatio(candidate.authorId, interests)), seeLess),
+      relation: less(relation, seeLess),
+      quality: bounded(Math.pow(engagementRate(candidate, usual) / usual, INTEREST.qualityWeight), INTEREST.qualityLimit),
       freshness: Math.pow(freshness(candidate.publishedAt, now, halfLifeHours), INTEREST.freshnessWeight),
     }
     const seen = Number.isFinite(candidate.seen) && candidate.seen > 0 ? candidate.seen : 0
     const score =
-      factors.taste *
-      factors.author *
+      bounded(factors.taste * factors.author, INTEREST.personalLimit) *
       factors.relation *
       factors.quality *
       factors.freshness *
@@ -235,7 +267,7 @@ export function interestScores(
 /**
  * "Why am I seeing this?", from the same factors that made the score: `subscribed`, `follows` or the one that raised
  * the post the most (`author_affinity`, `topic`, `popular`). If none raised it noticeably (`INTEREST.reasonFrom`), it is
- * there because it is new (`recent`) or, once it is not, because of how people react to it (`popular`).
+ * `recent`, or `popular` when it is no longer new and people do react to it more than to others.
  */
 export function explainInterest(
   candidate: ParaTiCandidate,
@@ -256,17 +288,22 @@ export function explainInterest(
     }
     if (quality >= INTEREST.reasonFrom) return { code: 'popular' }
   }
-  return { code: factors.freshness >= Math.pow(0.5, INTEREST.freshnessWeight) ? 'recent' : 'popular' }
+  const isNew = factors.freshness >= Math.pow(0.5, INTEREST.freshnessWeight)
+  return { code: !isNew && quality > 1 ? 'popular' : 'recent' }
 }
 
-/** The tag of the post with the best rate, if it is above the usual one. A topic or genre goes before the section. */
+/**
+ * The tag that explains the taste for the post: the topic or genre with the best rate, if the viewer reacted to it and
+ * it does better than the section; otherwise the section, if it does better than usual.
+ */
 function favouriteTag(candidate: ParaTiCandidate, interests: ViewerInterests | undefined): FeedReason | null {
   if (interests === undefined) return null
-  const best = (tags: readonly string[]): string | null => {
+  const best = (tags: readonly string[], prior: number): string | null => {
     let found: string | null = null
-    let bestRate = interests.usualRate
+    let bestRate = prior
     for (const tag of tags) {
-      const rate = rateOf(tag, interests.usualRate, interests)
+      if ((interests.tags.get(tag)?.reactions ?? 0) <= 0) continue
+      const rate = rateOf(tag, prior, interests)
       if (rate > bestRate) {
         found = tag
         bestRate = rate
@@ -274,8 +311,11 @@ function favouriteTag(candidate: ParaTiCandidate, interests: ViewerInterests | u
     }
     return found
   }
-  const topic = best(candidate.tags.filter((tag) => !isSection(tag)))
+  const topic = best(
+    candidate.tags.filter((tag) => !isSection(tag)),
+    sectionRate(candidate.tags, interests),
+  )
   if (topic !== null) return { code: 'topic', topic, topicKind: candidate.topics.includes(topic) ? 'topic' : 'genre' }
-  const section = best(candidate.tags.filter(isSection))
+  const section = best(candidate.tags.filter(isSection), interests.usualRate)
   return section === null ? null : { code: 'topic', topic: section.slice(SECTION_TAG_PREFIX.length), topicKind: 'section' }
 }

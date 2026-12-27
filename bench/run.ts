@@ -41,12 +41,14 @@ async function versionAt(tag: string): Promise<typeof current> {
 
 const mean = (values: readonly number[]) => values.reduce((total, value) => total + value, 0) / values.length
 
-/** Mean of the paired differences and half the width of its 95 % interval (normal approximation). */
+/** Mean of the paired differences and half the width of its 95 % interval (Student's t, by a series good to 1 %). */
 function paired(a: readonly number[], b: readonly number[]): { mean: number; margin: number } {
   const differences = a.map((value, i) => value - b[i])
   const average = mean(differences)
   const variance = differences.reduce((total, value) => total + (value - average) ** 2, 0) / Math.max(1, differences.length - 1)
-  return { mean: average, margin: 1.96 * Math.sqrt(variance / differences.length) }
+  const freedom = differences.length - 1
+  const t = 1.96 + 2.37 / freedom + 2.8 / freedom ** 2
+  return { mean: average, margin: t * Math.sqrt(variance / differences.length) }
 }
 
 const NAMES = ['newest', 'baseline', 'interest', 'interest+no', 'perfect'] as const
@@ -102,8 +104,8 @@ function share(jobs: readonly Job[], processes: number): Promise<Map<string, Met
 }
 
 async function main(): Promise<void> {
-  const [from, to] = option('seeds', '101-120').split('-').map(Number)
-  if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) throw new Error('--seeds must look like 101-120')
+  const [from, to] = option('seeds', '201-220').split('-').map(Number)
+  if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) throw new Error('--seeds must look like 201-220')
   const processes = Number(option('jobs', '3'))
   if (!Number.isInteger(processes) || processes < 1) throw new Error('--jobs must be a positive integer')
   const only = option('scenario', '')

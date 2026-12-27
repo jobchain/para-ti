@@ -14,6 +14,7 @@ import {
   QUALIFIED_VIEW_POINTS,
   SEE_LESS,
   SEEN_DECAY,
+  TOPIC_VARIETY_LOOKAHEAD,
 } from './config.js'
 
 /** A candidate post, with the minimum needed to score it. */
@@ -274,7 +275,8 @@ export interface DiversityItem {
 /**
  * Greedy re-ranking: at each position, the best remaining item that breaks no rule. The author rules come first: if no
  * item respects the topic rule too (or only much worse ones do, `topicFloor`), the best one that respects the author
- * rules; if none does (few authors left), the best remaining one. Never removes items: returns a permutation of the
+ * rules; if none does (few authors left), the best remaining one. An alternative is looked for among the next
+ * `TOPIC_VARIETY_LOOKAHEAD` items. Never removes items: returns a permutation of the
  * input.
  */
 export function diversify<T extends DiversityItem>(sorted: readonly T[], rules: DiversityRules): T[] {
@@ -292,6 +294,8 @@ export function diversify<T extends DiversityItem>(sorted: readonly T[], rules: 
     authorsInWindow.set(item.authorId, (authorsInWindow.get(item.authorId) ?? 0) + change)
     for (const topic of topicsOf(item)) topicsInWindow.set(topic, (topicsInWindow.get(topic) ?? 0) + change)
   }
+  /** A score that is not a number is the worst one, as in `compareScored`. */
+  const scoreOf = (item: T) => finiteOr(item.score ?? 0, -Infinity)
   let runAuthor: string | null = null
   let runLength = 0
 
@@ -299,9 +303,10 @@ export function diversify<T extends DiversityItem>(sorted: readonly T[], rules: 
     let pick = 0
     /** Lowest score that may pass over the best item allowed by the author rules; `null` until that item is found. */
     let floor: number | null = null
+    let looked = 0
     for (let i = 0; i < remaining.length; i++) {
       const item = remaining[i]
-      if (floor !== null && (item.score ?? 0) < floor) break
+      if (floor !== null && (scoreOf(item) < floor || ++looked > TOPIC_VARIETY_LOOKAHEAD)) break
       if (item.authorId === runAuthor && runLength >= maxRun) continue
       if ((authorsInWindow.get(item.authorId) ?? 0) >= maxPerWindow) continue
       const repeatsTopic = maxPerTopic !== Infinity && (item.topics ?? []).some((topic) => (topicsInWindow.get(topic) ?? 0) >= maxPerTopic)
@@ -311,7 +316,7 @@ export function diversify<T extends DiversityItem>(sorted: readonly T[], rules: 
       }
       if (floor === null) {
         pick = i
-        floor = (item.score ?? 0) * topicFloor
+        floor = scoreOf(item) * topicFloor
       }
     }
     const [chosen] = remaining.splice(pick, 1)

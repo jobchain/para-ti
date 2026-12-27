@@ -28,6 +28,10 @@ export interface Scenario {
   stuffingShare: number
   /** Share of authors whose every post gets `BOUGHT_LIKES` fake views and likes as soon as it is published. */
   cheatingShare: number
+  /** Reactions per post enjoyed, against the general scenario (1 = about 16 reactions per 100 posts looked at). */
+  reactions: number
+  /** Share of people who look and never react. */
+  silentShare: number
   /** Enjoyment multiplier per post of the same topic among the previous 5 (1 = people never get tired). */
   fatigue: number
   /**
@@ -54,6 +58,8 @@ const BASE: Scenario = {
   driftShare: 0.3,
   stuffingShare: 0,
   cheatingShare: 0,
+  reactions: 1,
+  silentShare: 0,
   fatigue: 0.9,
   mind: 'sum',
 }
@@ -66,6 +72,8 @@ export const SCENARIOS: readonly Scenario[] = [
   { ...BASE, name: 'changing-tastes', description: 'everybody swaps a favourite topic', driftShare: 1, days: 35, measureFrom: 18 },
   { ...BASE, name: 'tag-stuffing', description: '15 % of authors tag everything', stuffingShare: 0.15 },
   { ...BASE, name: 'bought-likes', description: '10 % of authors buy likes', cheatingShare: 0.1 },
+  { ...BASE, name: 'quiet', description: 'people react ten times less', reactions: 0.1 },
+  { ...BASE, name: 'silent', description: 'people react ten times less and half of them never', reactions: 0.1, silentShare: 0.5 },
   { ...BASE, name: 'picky', description: 'people who decide in another way', mind: 'picky' },
   { ...BASE, name: 'no-fatigue', description: 'people never tire of a topic', fatigue: 1 },
 ]
@@ -98,6 +106,8 @@ export interface Viewer {
   after: readonly number[]
   changesAt: number
   follows: ReadonlySet<string>
+  /** Reactions per post enjoyed, against the general scenario. 0 = looks and never reacts. */
+  reactions: number
   /** Hidden personal bond with some authors, whatever they post about. */
   bonds: ReadonlyMap<string, number>
 }
@@ -191,7 +201,8 @@ export function buildWorld(scenario: Scenario, seed: number): World {
       if (draw(seed, `${id}/follows/${author.id}`) < 0.05 + 0.3 * Math.max(0, likesTheirTopic)) follows.add(author.id)
       if (draw(seed, `${id}/bond/${author.id}`) < (follows.has(author.id) ? 0.4 : 0.03)) bonds.set(author.id, 1)
     }
-    return { id, before, after, changesAt: (scenario.days / 2) * 24, follows, bonds }
+    const reactions = draw(seed, `${id}/silent`) < scenario.silentShare ? 0 : scenario.reactions
+    return { id, reactions, before, after, changesAt: (scenario.days / 2) * 24, follows, bonds }
   })
   return { scenario, seed, authors, viewers, posts }
 }

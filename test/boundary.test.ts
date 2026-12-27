@@ -27,7 +27,7 @@ function filesUnder(dir: string): string[] {
 }
 
 /** Folders that are generated or installed, never published from the repository. */
-const NOT_PUBLISHED = new Set(['.git', 'node_modules', 'dist', '.test-build', 'coverage'])
+const NOT_PUBLISHED = new Set(['.git', 'node_modules', 'dist', '.test-build', '.bench', 'coverage'])
 
 /**
  * Every file that would be published with the repository: the files tracked by git or, outside a git checkout (e.g. an

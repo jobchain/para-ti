@@ -17,8 +17,9 @@ completa está en inglés en [README.md](README.md).
 - **Modelo de interés (0.3.0):** otra forma de puntuar, `interestRankingStages`, que se elige en vez de la suma con
   pesos (que sigue igual). Mide la **tasa** (reacciones entre veces mostrado) y la compara con lo habitual en ti:
   gusto por el tema × autor × relación × calidad × frescura. La sección ya no tapa al tema, «No me interesa» puede
-  enseñar algo, los gustos viejos pierden peso y ningún factor gana solo. `npm run bench` compara las dos en una red
-  simulada: personas inventadas, así que dice si el modelo es sólido, no cuánto gustará a personas de verdad.
+  enseñar algo, los gustos viejos pierden peso, ningún factor gana solo y no reaccionar no esconde a un autor de pago.
+  `npm run bench` compara las dos en una red simulada: la gente disfruta más lo que ve, a cambio de algo menos de
+  variedad. Son personas inventadas: sirve para encontrar fallos, no para saber cuánto gustará a personas de verdad.
 - **Alrededor del ranker (0.2.0):** tres piezas puras y opcionales, fuera de `paraTiRankingStages`:
   `oneContentOnceFilter` («un contenido, una vez»: de un original y sus copias, con `contentId` en cada copia, queda
   uno, con un orden total: de tu red (solo en una petición personalizada) > el original > el más reciente > el id
@@ -49,7 +50,7 @@ completa está en inglés en [README.md](README.md).
   - **métricas solo con totales**: los logs y métricas del propio feed llevan recuentos, tiempos y motivos agregados,
     nunca ids de personas, posts ni autores.
 - **Nombres estables:** los nombres de etapa (`seen`, `not-interested`, `weighted-sum`, `author-diversity` y, desde
-  0.2.0, `one-content-once`), que se acepten al menos los largos de franja 1, 2, 3, 4, 6, 8, 12 y 24 h (el valor por
+  0.2.0, `one-content-once`, y desde la 0.3.0, `interest`), que se acepten al menos los largos de franja 1, 2, 3, 4, 6, 8, 12 y 24 h (el valor por
   defecto no forma parte del contrato), el
   prefijo de etiqueta `section:` y los códigos de motivo forman parte del contrato (semver): cambiarlos rompe la
   compatibilidad. Los mensajes de error no: compara con `instanceof` o con `name`.

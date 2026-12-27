@@ -36,10 +36,15 @@ export const INTEREST_DEFAULTS: Readonly<ParaTiConfig> = Object.freeze({ ...PARA
 
 /** For the sake of topic variety, a post is only passed over by one worth at least this share of its score. */
 export const TOPIC_VARIETY_FLOOR = 0.7
+/** Topic variety looks for an alternative among this many of the next posts (a bound on the cost, not a matter of taste). */
+export const TOPIC_VARIETY_LOOKAHEAD = 200
 
 /** Constants of the interest model (interest.ts; README.md, "The interest model"). */
 export const INTEREST = Object.freeze({
-  /** Times shown that a taste needs to weigh as much as what is assumed without evidence. */
+  /**
+   * Times shown that a taste needs to weigh as much as what is assumed without evidence, for somebody who reacts at
+   * `usualRate`. Whoever reacts less needs proportionally more: silence says little about people who rarely react.
+   */
   evidence: 10,
   /** Reactions per time shown assumed for somebody without history. */
   usualRate: 0.15,
@@ -49,10 +54,12 @@ export const INTEREST = Object.freeze({
   rejectionShown: 5,
   followed: 2,
   subscribed: 3,
-  /** The most that taste, and that the author, can multiply a score. */
+  /** The most that taste and author together can multiply or divide a score. */
   personalLimit: 6,
-  /** The most that the reactions of other people can multiply a score. */
+  /** The most that the reactions of other people can multiply or divide a score. */
   qualityLimit: 2,
+  /** Exponent of quality: what other people do is a weaker sign (and easier to fake) than what the viewer does. */
+  qualityWeight: 0.5,
   /** Exponent of freshness: with a 36 h half-life, the score halves every 36 / 0.3 = 120 h. */
   freshnessWeight: 0.3,
   /** From this ratio on, a factor is worth giving as the reason. */

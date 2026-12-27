@@ -21,7 +21,7 @@ export interface RankRequest {
   posts: readonly WorldPost[]
   history: readonly HistoryItem[]
   rejected: ReadonlyArray<{ post: WorldPost; at: number }>
-  /** Every time a post was put in front of them, oldest first. */
+  /** Every time a post was served to them, read or not (what a server knows; the same facts as `seen`), oldest first. */
   shown: ReadonlyArray<{ post: WorldPost; at: number }>
   seen: ReadonlyMap<string, number>
   counters: ReadonlyMap<string, Counters>
@@ -60,8 +60,11 @@ export async function simulate(scenario: Scenario, seed: number, rank: Ranker | 
   const sums = { enjoyed: 0, looked: 0, rejected: 0, topics: 0, authors: 0, fresh: 0, cheats: 0, feeds: 0 }
 
   for (let day = 0; day < scenario.days; day++) {
-    for (const viewer of world.viewers) {
-      const now = (day + 0.3 + 0.6 * draw(seed, `${viewer.id}/opens/${day}`)) * 24
+    // In the order in which they open the app, so that nobody sees the reactions of somebody who comes later.
+    const visits = world.viewers
+      .map((viewer) => ({ viewer, now: (day + 0.3 + 0.6 * draw(seed, `${viewer.id}/opens/${day}`)) * 24 }))
+      .sort((a, b) => a.now - b.now)
+    for (const { viewer, now } of visits) {
       const mine = state.get(viewer.id)
       if (mine === undefined) continue
       const posts = world.posts.filter(
@@ -91,23 +94,23 @@ export async function simulate(scenario: Scenario, seed: number, rank: Ranker | 
         mine.seen.set(post.id, (mine.seen.get(post.id) ?? 0) + 1)
         const count = counters.get(post.id)
         if (count === undefined) return
-        // The server counts a post as viewed when it serves it, even if nobody scrolled that far.
+        // The server counts a post as shown and viewed when it serves it, even if nobody scrolled that far.
         count.views++
+        mine.shown.push({ post, at: now })
         if (draw(seed, `${viewer.id}/${day}/reads`) < attention) {
-          mine.shown.push({ post, at: now })
-          if (draw(seed, `${key}/like`) < joy * 0.5) {
+          if (draw(seed, `${key}/like`) < joy * 0.5 * viewer.reactions) {
             count.likes++
             mine.history.push({ kind: 'like', post, at: now })
           }
-          if (draw(seed, `${key}/comment`) < joy * 0.1) {
+          if (draw(seed, `${key}/comment`) < joy * 0.1 * viewer.reactions) {
             count.comments++
             mine.history.push({ kind: 'comment', post, at: now })
           }
-          if (draw(seed, `${key}/save`) < joy * 0.08) {
+          if (draw(seed, `${key}/save`) < joy * 0.08 * viewer.reactions) {
             count.saves++
             mine.history.push({ kind: 'save', post, at: now })
           }
-          if (draw(seed, `${key}/reject`) < anger) mine.rejected.push({ post, at: now })
+          if (draw(seed, `${key}/reject`) < anger * viewer.reactions) mine.rejected.push({ post, at: now })
         }
         attention *= KEEP_READING
       })

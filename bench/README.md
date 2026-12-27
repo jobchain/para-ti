@@ -18,13 +18,18 @@ A percentage here is not a forecast. Only a comparison with real people can give
 To keep it honest:
 
 - **The ranker never sees the truth.** Tastes, the real topic and the quality of a post are hidden; 15 % of the posts
-  have no topic and another 15 % have a wrong one.
+  have no topic and another 15 % have a wrong one. The section is always the right one, for both.
+- **Both know the same facts.** Posts served (read or not), reactions and follows. Each model makes of them what it can:
+  the weighted sum has no use for how often a topic was shown, and that is precisely the difference.
 - **Same luck for everybody.** Every random draw is a hash of the seed, the person and the post, so two rankers that show
   the same post to the same person get the same answer.
 - **People who do not think like the ranker.** In the `picky` scenario people decide with a different rule, so that a
   model cannot win only because it has the same shape as the simulator.
-- **Tune with some worlds, report others.** Constants were tried on seeds 1–6; the default seeds (101–120) were only used
-  for the results below. Keep it that way: if you tune on the reported seeds, choose new ones.
+- **Tune with some worlds, report others.** The constants of the interest model were tried in this simulator, on seeds
+  1–6; the weights of the weighted sum are the published ones, not tuned here. The results below come from seeds that
+  were not used before. Keep it that way: if you tune on the reported seeds, choose new ones.
+- **People who barely react.** In `quiet` and `silent` there are ten times fewer reactions: a model that only works with
+  enthusiasts would show it there.
 
 ## Columns
 
@@ -41,19 +46,21 @@ To keep it honest:
 
 ## Results of the interest model (0.3.0) against the weighted sum (0.2.0)
 
-Seeds 101–120, learning also from "Not interested":
+Seeds 201–220, learning also from "Not interested":
 
-| Scenario          | Enjoyment       | Rejections/1000 | Topics top 10 | New authors    | Cheaters        |
-| ----------------- | --------------: | --------------: | ------------: | -------------: | --------------: |
-| `general`         | +14.3 % ± 1.5   | 16.1 → 12.9     | 6.4 → 5.5     | 9.6 → 12.1 %   |                 |
-| `one-section`     | +18.6 % ± 1.2   | 19.4 → 14.3     | 5.2 → 4.3     | 10.2 → 12.8 %  |                 |
-| `small`           | +4.7 % ± 0.5    | 17.7 → 15.7     | 6.9 → 6.2     | 9.6 → 11.3 %   |                 |
-| `cold-start`      | +8.1 % ± 1.1    | 16.3 → 15.3     | 6.2 → 5.5     | 7.2 → 7.4 %    |                 |
-| `changing-tastes` | +15.5 % ± 1.9   | 15.3 → 12.2     | 6.3 → 5.5     | 10.8 → 15.0 %  |                 |
-| `tag-stuffing`    | +14.7 % ± 1.2   | 16.2 → 13.5     | 6.7 → 5.8     | 9.5 → 12.3 %   | 19.1 → 9.6 %    |
-| `bought-likes`    | +13.8 % ± 1.5   | 16.0 → 13.0     | 6.5 → 5.5     | 9.7 → 12.1 %   | 13.9 → 14.3 %   |
-| `picky`           | +17.1 % ± 1.3   | 17.0 → 13.8     | 6.2 → 5.4     | 9.7 → 11.9 %   |                 |
-| `no-fatigue`      | +17.1 % ± 1.4   | 16.1 → 13.1     | 6.4 → 5.4     | 9.6 → 12.0 %   |                 |
+| Scenario          |     Enjoyment | Rejections/1000 | Topics top 10 | Authors top 10 |   New authors |      Cheaters |
+| ----------------- | ------------: | --------------: | ------------: | -------------: | ------------: | ------------: |
+| `general`         | +15.1 % ± 1.9 |     16.0 → 13.4 |     6.5 → 5.3 |      8.3 → 7.1 | 11.0 → 14.0 % |               |
+| `one-section`     | +19.6 % ± 1.4 |     19.4 → 14.5 |     5.3 → 4.1 |      8.6 → 7.4 | 11.7 → 14.6 % |               |
+| `small`           |  +4.4 % ± 0.6 |     16.4 → 15.1 |     7.0 → 6.3 |      7.8 → 6.9 | 10.8 → 12.9 % |               |
+| `cold-start`      |  +8.8 % ± 1.4 |     16.5 → 15.4 |     6.3 → 5.6 |      7.5 → 6.8 |   7.4 → 7.4 % |               |
+| `changing-tastes` | +17.5 % ± 1.5 |     14.8 → 12.9 |     6.5 → 5.3 |      8.2 → 7.0 | 12.2 → 16.8 % |               |
+| `tag-stuffing`    | +14.4 % ± 1.6 |     16.1 → 13.8 |     6.8 → 5.8 |      8.3 → 7.1 | 11.0 → 14.3 % | 21.5 → 11.8 % |
+| `bought-likes`    | +15.7 % ± 1.9 |     16.1 → 13.5 |     6.5 → 5.3 |      8.3 → 7.1 | 11.2 → 14.1 % | 14.6 → 14.7 % |
+| `quiet`           |  +9.2 % ± 1.5 |     17.7 → 16.2 |     6.9 → 6.3 |      8.8 → 7.9 | 13.3 → 14.0 % |               |
+| `silent`          |  +8.7 % ± 1.1 |     18.3 → 17.4 |     7.3 → 6.9 |      9.0 → 8.1 | 13.5 → 14.3 % |               |
+| `picky`           | +20.1 % ± 1.4 |     17.0 → 14.6 |     6.3 → 5.2 |      8.1 → 6.8 | 11.1 → 13.9 % |               |
+| `no-fatigue`      | +18.9 % ± 2.2 |     15.9 → 13.3 |     6.4 → 5.2 |      8.2 → 7.0 | 10.9 → 14.1 % |               |
 
 The price is variety: about one topic and one author fewer among the first ten. And it does not fix bought likes: those
 have to be caught before the counters reach the ranker.

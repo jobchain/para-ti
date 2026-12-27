@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { runPipeline } from '../src/core/run-pipeline.js'
-import { INTEREST, INTEREST_DEFAULTS } from '../src/para-ti/config.js'
+import { INTEREST, INTEREST_DEFAULTS, PARA_TI_DEFAULTS } from '../src/para-ti/config.js'
 import {
   authorRatio,
   bounded,
@@ -13,7 +13,7 @@ import {
   type ViewerInteraction,
 } from '../src/para-ti/interest.js'
 import { anonymousQuery, type ParaTiCandidate, type ParaTiQuery, tagsOf } from '../src/para-ti/model.js'
-import { interestRankingStages } from '../src/para-ti/stages.js'
+import { interestRankingStages, paraTiRankingStages } from '../src/para-ti/stages.js'
 import { assertClose } from './helpers.js'
 
 const NOW = new Date('2026-12-27T12:00:00Z')
@@ -155,6 +155,70 @@ describe('interest model: what is learned', () => {
   })
 })
 
+describe('interest model: careful with its input', () => {
+  const jazz = seenAndLiked('jazz', 20, 10)
+
+  it('invented tags change nothing: neither the match nor the rejection', () => {
+    const interests = learnInterests(history(jazz, seenAndLiked('golf', 20, 0)))
+    for (const topic of ['jazz', 'golf']) {
+      assertClose(tasteRatio(tags(topic, 'made-up-1', 'made-up-2', 'made-up-3'), interests), tasteRatio(tags(topic), interests), 12)
+    }
+  })
+
+  it('an unknown kind of interaction is ignored', () => {
+    const strange = { ...jazz.shown[0], kind: 'share' } as unknown as ViewerInteraction
+    assert.deepStrictEqual(learnInterests(history(jazz, { interactions: [strange] })), learnInterests(history(jazz)))
+  })
+
+  it('the order of the input does not matter even with ties of date and post', () => {
+    const at = hoursAgo(3.7)
+    const kinds = ['like', 'comment', 'save', 'tip'] as const
+    const interactions = Array.from({ length: 40 }, (_, i): ViewerInteraction => ({ kind: kinds[i % 4], postId: `p${i % 5}`, authorId: 'a', tags: [`t${i % 3}`], at }))
+    const reference = learnInterests(history({ interactions }))
+    const reversed = learnInterests(history({ interactions: [...interactions].reverse() }))
+    assert.equal(reversed.usualRate, reference.usualRate)
+    for (const [tag, value] of reference.tags) assert.deepStrictEqual(reversed.tags.get(tag), value)
+  })
+
+  it('the reason never names a topic they did not react to, nor one that did worse than its section', async () => {
+    const music = Array.from({ length: 60 }, (_, i): ViewerFact => ({ postId: `m${i}`, authorId: `x${i}`, tags: tagsOf(i < 20 ? ['ska'] : [], [], 'music'), at: hoursAgo(3) }))
+    const interests = learnInterests(history({ shown: music, interactions: music.filter((_, i) => (i < 20 ? i < 5 : true)).map((fact) => ({ ...fact, kind: 'like' })) }, seenAndLiked('other', 200, 5)))
+    for (const topic of ['ska', 'chess']) {
+      const [item] = await rank([post('1', { topics: [topic], section: 'music' })], viewer({ interests }))
+      assert.notEqual(item.reason?.topic, topic)
+    }
+  })
+})
+
+describe('interest model: people who react little', () => {
+  const sections = ['a', 'b', 'c', 'd', 'e']
+  const looked = (count: number, liked: number) => {
+    const shown = Array.from({ length: count }, (_, i): ViewerFact => ({ postId: `p${i}`, authorId: i % 6 === 0 ? 'paid' : `x${i % 50}`, tags: tagsOf([`t${i % 20}`], [], sections[i % 5]), at: hoursAgo(i / 10) }))
+    return history({ shown, interactions: shown.filter((_, i) => i % 6 !== 0).slice(0, liked).map((fact): ViewerInteraction => ({ ...fact, kind: 'like' })) })
+  }
+
+  it('who only looks keeps getting the authors they are subscribed to', async () => {
+    for (const count of [10, 100, 600, 3000]) {
+      for (const liked of [0, 3]) {
+        const query = viewer({ interests: learnInterests(looked(count, liked)), subscribed: new Set(['paid']) })
+        const others = Array.from({ length: 30 }, (_, i) => post(`o${i}`, { topics: [`t${i % 20}`], section: sections[i % 5] }))
+        const [first] = await rank([...others, post('mine', { authorId: 'paid', topics: ['t0'], section: 'a' })], query)
+        assert.equal(first.id, 'mine', `${count} shown, ${liked} liked`)
+      }
+    }
+  })
+
+  it('one single like never weighs more than a subscription, however rare likes are', () => {
+    for (const count of [0, 100, 1000, 5000]) {
+      const one: ViewerFact = { postId: 'one', authorId: 'new', tags: tagsOf(['chess'], [], 'a'), at: hoursAgo(1) }
+      const base = looked(count, 0)
+      const interests = learnInterests({ ...base, shown: [...base.shown, one], interactions: [{ ...one, kind: 'like' }] })
+      const [liked, plain] = interestScores([post('1', { authorId: 'new', topics: ['chess'], section: 'a' }), post('2')], viewer({ interests }), NOW, 36)
+      assert.ok(liked.score > plain.score && liked.score < INTEREST.subscribed * plain.score, `${count}: ${liked.score / plain.score}`)
+    }
+  })
+})
+
 describe('interest model: score', () => {
   const lover = viewer({ interests: learnInterests(history(seenAndLiked('jazz', 40, 30), seenAndLiked('golf', 40, 1))) })
 
@@ -167,10 +231,12 @@ describe('interest model: score', () => {
     assert.deepStrictEqual(ranked[0].reason, { code: 'topic', topic: 'jazz', topicKind: 'topic' })
   })
 
-  it('bounded: keeps 1, never reaches the limit and keeps the order', () => {
-    assertClose(bounded(1, 6), 1, 12)
-    assert.equal(bounded(0, 6), 0)
-    assert.ok(bounded(1e9, 6) <= 6)
+  it('bounded: keeps 1, stays between 1/limit and the limit, and keeps the order', () => {
+    assert.equal(bounded(1, 6), 1)
+    assertClose(bounded(0, 6), 1 / 6, 9)
+    assertClose(bounded(1e9, 6), 6, 3)
+    assertClose(bounded(1.05, 6), 1.05, 3)
+    assertClose(bounded(3, 6) * bounded(1 / 3, 6), 1, 9)
     assert.ok(bounded(2, 6) < bounded(3, 6))
   })
 
@@ -200,6 +266,24 @@ describe('interest model: score', () => {
     assertClose(seen.score / x.score, 0.7, 9)
   })
 
+  it('inflating the views of a rival cannot sink them: quality never divides by more than its limit', () => {
+    const [victim, plain] = interestScores([post('victim', { views: 1_000_000, likes: 15 }), post('plain'), post('rest', { views: 900, likes: 90 })], viewer(), NOW, 36)
+    assert.ok(victim.score >= plain.score / INTEREST.qualityLimit - 1e-9)
+  })
+
+  it('"See less of @author" never raises an author, whatever was known about them', () => {
+    const shown = seenAndLiked('golf', 30, 0, { authorId: 'pest' }).shown
+    for (const interests of [learnInterests(history({ shown, rejections: shown.slice(0, 3) }, seenAndLiked('jazz', 30, 10))), lover.interests]) {
+      for (const followed of [new Set<string>(), new Set(['pest'])]) {
+        const scores = [0, 0.1, 0.25, 0.5, 0.75, 1].map((strength) => {
+          const query = viewer({ interests, followed, seeLessAuthors: new Map([['pest', strength]]) })
+          return interestScores([post('1', { authorId: 'pest', topics: ['golf'] })], query, NOW, 36)[0].score
+        })
+        for (let i = 1; i < scores.length; i++) assert.ok(scores[i] < scores[i - 1], scores.join(' '))
+      }
+    }
+  })
+
   it('odd data gives finite scores', () => {
     const odd = post('odd', { likes: Number.NaN, views: -3, seen: Number.NaN })
     const query = viewer({ seeLessAuthors: new Map([[odd.authorId, Number.NaN]]), interests: lover.interests })
@@ -215,7 +299,7 @@ describe('interest model: score', () => {
       [
         ['good', 'popular'],
         ['new', 'recent'],
-        ['ignored', 'popular'],
+        ['ignored', 'recent'], // Old and ignored: saying it is popular would be false.
       ],
     )
   })
@@ -240,5 +324,16 @@ describe('interest model: score', () => {
     assert.deepStrictEqual(reasons.get('1'), { code: 'topic', topic: 'music', topicKind: 'section' })
     assert.deepStrictEqual(reasons.get('2'), { code: 'author_affinity' })
     assert.deepStrictEqual(reasons.get('3'), { code: 'follows' })
+  })
+})
+
+describe('the weighted sum does not change', () => {
+  it('candidates without topics or genres (plain JavaScript callers) are still ranked', async () => {
+    const loose = [post('1'), post('2')].map(({ genres: _genres, topics: _topics, ...rest }) => rest as ParaTiCandidate)
+    const query = anonymousQuery(NOW)
+    for (const stages of [paraTiRankingStages(PARA_TI_DEFAULTS), interestRankingStages(INTEREST_DEFAULTS)]) {
+      const result = await runPipeline({ sources: [{ name: 'memory', fetch: async () => loose }], ...stages }, query)
+      assert.equal(result.selected.length, 2)
+    }
   })
 })

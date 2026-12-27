@@ -125,7 +125,7 @@ describe('golden values', () => {
       `freshness^${INTEREST.freshnessWeight}`,
       `${INTEREST.followed} if you follow them, ${INTEREST.subscribed} if you are subscribed`,
       `the score halves every ${PARA_TI_DEFAULTS.halfLifeHours / INTEREST.freshnessWeight} h`,
-      `\`taste\` and \`author\` stay below ${INTEREST.personalLimit} and \`quality\` below ${INTEREST.qualityLimit}`,
+      `\`taste\` and \`author\` together multiply or divide by ${INTEREST.personalLimit} at most, and quality by ${INTEREST.qualityLimit}`,
       `half its weight every ${INTEREST.halfLifeDays} days`,
       `counts as ${INTEREST.rejectionShown} more times shown`,
       `At most ${INTEREST_DEFAULTS.maxPerTopicInWindow} posts of the same topic in any ${INTEREST_DEFAULTS.authorWindow}`,
@@ -133,6 +133,7 @@ describe('golden values', () => {
       assert.ok(readme.includes(text), text)
     }
     assert.equal(INTEREST.evidence, 10) // "Ten times shown weigh as much…"
+    assert.equal(INTEREST.qualityWeight, 0.5) // "√quality"
   })
 
   it('the weights table in README.md matches PARA_TI_WEIGHTS', () => {
@@ -185,14 +186,14 @@ const ANONYMOUS_GOLDEN: string[] = [
   'g08 0.16389837511144656 recent',
 ]
 const INTEREST_GOLDEN: string[] = [
-  'g03 2.0616073498225584 follows',
-  'g05 2.0604056397910555 subscribed',
-  'g02 1.7580272308832416 follows',
-  'g04 1.2177527650200752 subscribed',
-  'g01 1.7136230313013507 follows',
-  'g07 1.056161838663048 recent',
-  'g12 1.0023594718368387 follows',
-  'g10 0.6341664176618816 popular',
-  'g06 0.49451115662097256 recent',
-  'g08 0.0586819684853838 recent',
+  'g03 2.8000303652373155 follows',
+  'g05 2.0030204891586334 subscribed',
+  'g02 1.7927591352440624 follows',
+  'g04 1.2837502158813463 subscribed',
+  'g01 1.7642641471247744 follows',
+  'g07 1.0687830696730274 recent',
+  'g12 0.9713211647988761 follows',
+  'g10 0.6461914860760588 author_affinity',
+  'g06 0.47200128614506986 recent',
+  'g08 0.14611930967063042 recent',
 ]

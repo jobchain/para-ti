@@ -15,6 +15,7 @@ describe('bench', () => {
     assert.deepStrictEqual(await simulate(SMALL, 1, newestFirst), await simulate(SMALL, 1, newestFirst))
   })
 
+  // A guard against regressions, not evidence: the constants were tried on these same seeds (bench/README.md).
   it('newest < weighted sum < interest model < perfect order', async () => {
     const seeds = [1, 2, 3, 4]
     const score = async (ranker: Parameters<typeof simulate>[2]) => {

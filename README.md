@@ -7,7 +7,8 @@ A small, transparent **"For you" feed ranker** in plain TypeScript, with no runt
 1. **A staged recommendation pipeline** (`runPipeline`): query hydration → candidate sources → candidate hydration →
    filters → scorers → selector → side effects, with parallelism, per-stage deadlines, error isolation and per-stage
    reports for metrics.
-2. **The "Para ti" ranker** built on top of it: a weighted sum of a few interpretable "predicted actions", author
+2. **The "Para ti" ranker** built on top of it, with two ways to score to choose from: a weighted sum of a few
+   interpretable "predicted actions", or [how much more than usual](#the-interest-model) you react to posts like this. Plus author
    diversity, and a **"Why am I seeing this?"** reason for every item.
 
 It is storage-agnostic: you plug in where candidates and viewer data come from; the library decides the order.
@@ -102,8 +103,9 @@ negative weight…) and nothing else in the pipeline changes.
 | qualified views (watch time)    | `Candidate.qualifiedViews`            | engagement (worth half a like)                                 |
 | "See less of @author"           | `ParaTiQuery.seeLessAuthors`          | lowers affinity and score; fades with a 30-day half-life       |
 | "Not interested"                | `ParaTiCandidate.notInterested`       | removes the post                                               |
+| times shown and reactions       | `ParaTiQuery.interests`               | [interest model](#the-interest-model) only: taste and author   |
 
-The last three are optional engagement signals and only apply when the query has `signals: true`. Without them the
+Qualified views, "See less" and "Not interested" are optional engagement signals and only apply when the query has `signals: true`. Without them the
 score is exactly the same as before, bit for bit.
 
 **Blocked and muted authors** are not a ranking signal: exclude them in your sources or add your own `Filter`; the
@@ -126,7 +128,7 @@ shown a lot looks like a favourite just because it is shown a lot. The interest 
 divided by times shown, and compares it with what is usual for you:
 
 ```
-score = taste × author × relation × quality × freshness^0.3
+score = (taste × author) × relation × √quality × freshness^0.3
 ```
 
 | Factor      | 1 means                               | How it is measured                                                                        |
@@ -137,10 +139,13 @@ score = taste × author × relation × quality × freshness^0.3
 | `quality`   | people react to it as to any other    | the same rate with a prior as the weighted sum                                            |
 | `freshness` | just published                        | the same half-life, softened: with 36 h, the score halves every 120 h                     |
 
-- **No factor wins alone.** `taste` and `author` stay below 6 and `quality` below 2: a viral post, or one with bought
-  likes, cannot more than double.
-- **Little history, little opinion.** Ten times shown weigh as much as what is assumed without evidence. A new viewer
-  gets follows, quality and freshness; a new author starts at 1, not below.
+- **No factor wins alone.** `taste` and `author` together multiply or divide by 6 at most, and quality by 2: a viral post
+  never counts for more than twice an average one, and inflating the views of a rival cannot sink them. This limits
+  bought likes, it does not detect them: catch those before the counters reach the ranker.
+- **Little history, little opinion.** Ten times shown weigh as much as what is assumed without evidence, and more are
+  needed the less you react: silence says little about somebody who only looks. A new viewer gets follows, quality and
+  freshness; a new author starts at 1, not below.
+- **What you pay for stays.** Not reacting never lowers the `author` factor of somebody you are subscribed to.
 - **Tastes change.** What you were shown and did loses half its weight every 45 days.
 - **"Not interested" teaches** if you pass the `rejections`: it counts as 5 more times shown without a reaction, for the
   topics and for the author. "See less of @author" and "already seen" work as in the weighted sum.
@@ -152,15 +157,23 @@ const query: ParaTiQuery = {
   ...anonymousQuery(now),
   viewerId: 'viewer-1',
   personalised: true,
-  // Facts: { postId, authorId, tags, at }, and `kind` in the interactions. Your own posts, out.
+  signals: true, // "Not interested" also hides its own post (`ParaTiCandidate.notInterested`)
+  followed,
+  subscribed,
+  // Facts: { postId, authorId, tags, at }, and `kind` in the interactions. `tags` as `tagsOf` returns them.
   interests: learnInterests({ now, shown, interactions, rejections }),
 }
 const definition = { sources, ...interestRankingStages(INTEREST_DEFAULTS) }
 ```
 
-`npm run bench` compares both in a simulated network ([`bench/`](bench/README.md)): the interest model does better in its nine
-scenarios, at the price of a bit less variety. They are invented people: it says that the model is sound, not how much
-real people will like it.
+`shown` is every time a post was put in front of the viewer: really seen if you know it, served if you do not. It must
+cover the same period as the other lists, or old reactions will look like a rate of 100 %. Leave out the viewer's own
+posts. This model does not read `authorInteractions` nor `tagProfile`, and `rejections` teach whenever you pass them,
+whatever `signals` says.
+
+`npm run bench` compares both in a simulated network ([`bench/`](bench/README.md)): people enjoy more what they look at with the interest
+model in all its scenarios, at the price of a bit less variety. They are invented people: the bench finds faults, it
+does not tell how much real people will like it.
 
 ## Quick start
 
