@@ -28,7 +28,7 @@ To keep it honest:
 - **Tune with some worlds, report others.** The constants of the interest model were tried in this simulator, on seeds
   1–6; the weights of the weighted sum are the published ones, not tuned here. The results below come from seeds that
   were not used before. Keep it that way: if you tune on the reported seeds, choose new ones.
-- **People who barely react.** In `quiet` and `silent` there are ten times fewer reactions: a model that only works with
+- **People who barely react.** In `quiet` and `silent` there are ten times fewer likes, comments and saves: a model that only works with
   enthusiasts would show it there.
 
 ## Columns
@@ -46,21 +46,21 @@ To keep it honest:
 
 ## Results of the interest model (0.3.0) against the weighted sum (0.2.0)
 
-Seeds 201–220, learning also from "Not interested":
+Seeds 301–320, learning also from "Not interested":
 
 | Scenario          |     Enjoyment | Rejections/1000 | Topics top 10 | Authors top 10 |   New authors |      Cheaters |
 | ----------------- | ------------: | --------------: | ------------: | -------------: | ------------: | ------------: |
-| `general`         | +15.1 % ± 1.9 |     16.0 → 13.4 |     6.5 → 5.3 |      8.3 → 7.1 | 11.0 → 14.0 % |               |
-| `one-section`     | +19.6 % ± 1.4 |     19.4 → 14.5 |     5.3 → 4.1 |      8.6 → 7.4 | 11.7 → 14.6 % |               |
-| `small`           |  +4.4 % ± 0.6 |     16.4 → 15.1 |     7.0 → 6.3 |      7.8 → 6.9 | 10.8 → 12.9 % |               |
-| `cold-start`      |  +8.8 % ± 1.4 |     16.5 → 15.4 |     6.3 → 5.6 |      7.5 → 6.8 |   7.4 → 7.4 % |               |
-| `changing-tastes` | +17.5 % ± 1.5 |     14.8 → 12.9 |     6.5 → 5.3 |      8.2 → 7.0 | 12.2 → 16.8 % |               |
-| `tag-stuffing`    | +14.4 % ± 1.6 |     16.1 → 13.8 |     6.8 → 5.8 |      8.3 → 7.1 | 11.0 → 14.3 % | 21.5 → 11.8 % |
-| `bought-likes`    | +15.7 % ± 1.9 |     16.1 → 13.5 |     6.5 → 5.3 |      8.3 → 7.1 | 11.2 → 14.1 % | 14.6 → 14.7 % |
-| `quiet`           |  +9.2 % ± 1.5 |     17.7 → 16.2 |     6.9 → 6.3 |      8.8 → 7.9 | 13.3 → 14.0 % |               |
-| `silent`          |  +8.7 % ± 1.1 |     18.3 → 17.4 |     7.3 → 6.9 |      9.0 → 8.1 | 13.5 → 14.3 % |               |
-| `picky`           | +20.1 % ± 1.4 |     17.0 → 14.6 |     6.3 → 5.2 |      8.1 → 6.8 | 11.1 → 13.9 % |               |
-| `no-fatigue`      | +18.9 % ± 2.2 |     15.9 → 13.3 |     6.4 → 5.2 |      8.2 → 7.0 | 10.9 → 14.1 % |               |
+| `general`         | +15.8 % ± 1.7 |     15.7 → 13.4 |     6.5 → 5.3 |      8.3 → 7.1 | 10.9 → 13.6 % |               |
+| `one-section`     | +19.3 % ± 1.5 |     19.0 → 14.2 |     5.2 → 4.1 |      8.6 → 7.5 | 10.9 → 13.7 % |               |
+| `small`           |  +4.9 % ± 0.9 |     17.0 → 15.5 |     7.0 → 6.3 |      7.7 → 6.9 |  8.8 → 10.6 % |               |
+| `cold-start`      |  +5.7 % ± 1.3 |     16.0 → 15.5 |     6.2 → 5.5 |      7.5 → 6.8 |   8.0 → 8.1 % |               |
+| `changing-tastes` | +16.4 % ± 1.5 |     14.5 → 12.4 |     6.4 → 5.3 |      8.2 → 7.0 | 12.4 → 17.8 % |               |
+| `tag-stuffing`    | +16.2 % ± 1.6 |     16.0 → 13.8 |     6.8 → 5.8 |      8.3 → 7.1 | 11.0 → 13.8 % | 22.9 → 12.1 % |
+| `bought-likes`    | +15.2 % ± 1.6 |     15.7 → 13.1 |     6.5 → 5.4 |      8.3 → 7.1 | 10.9 → 13.7 % | 15.0 → 15.5 % |
+| `quiet`           |  +7.6 % ± 1.9 |     17.2 → 13.5 |     6.9 → 6.3 |      8.9 → 8.0 | 13.1 → 13.8 % |               |
+| `silent`          |  +8.0 % ± 1.7 |     17.9 → 16.3 |     7.4 → 7.0 |      9.1 → 8.2 | 13.4 → 14.4 % |               |
+| `picky`           | +19.5 % ± 1.4 |     16.2 → 14.4 |     6.3 → 5.2 |      8.1 → 6.9 | 10.8 → 13.6 % |               |
+| `no-fatigue`      | +19.7 % ± 1.8 |     15.7 → 13.2 |     6.4 → 5.3 |      8.2 → 7.1 | 10.9 → 13.6 % |               |
 
 The price is variety: about one topic and one author fewer among the first ten. And it does not fix bought likes: those
 have to be caught before the counters reach the ranker.

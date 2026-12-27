@@ -145,12 +145,13 @@ score = (taste × author) × relation × √quality × freshness^0.3
 - **Little history, little opinion.** Ten times shown weigh as much as what is assumed without evidence, and more are
   needed the less you react: silence says little about somebody who only looks. A new viewer gets follows, quality and
   freshness; a new author starts at 1, not below.
-- **What you pay for stays.** Not reacting never lowers the `author` factor of somebody you are subscribed to.
+- **What you pay for stays.** Your past never lowers the `author` factor of somebody you are subscribed to; "See less of
+  @author" and your taste for the topic still do.
 - **Tastes change.** What you were shown and did loses half its weight every 45 days.
-- **"Not interested" teaches** if you pass the `rejections`: it counts as 5 more times shown without a reaction, for the
-  topics and for the author. "See less of @author" and "already seen" work as in the weighted sum.
+- **"Not interested" teaches** if you pass the `rejections`: it counts as 5 more times shown without a reaction, or
+  more if you rarely react, for the author and the topics (for the section, only if the post has no topics). "See less of @author" and "already seen" work as in the weighted sum.
 - **Topic variety.** At most 4 posts of the same topic in any 10, unless the alternative scores less than 70 %
-  (`maxPerTopicInWindow`; the weighted sum accepts it too, off by default).
+  or is more than 500 posts away (`maxPerTopicInWindow`; the weighted sum accepts it too, off by default).
 
 ```ts
 const query: ParaTiQuery = {

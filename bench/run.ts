@@ -104,8 +104,8 @@ function share(jobs: readonly Job[], processes: number): Promise<Map<string, Met
 }
 
 async function main(): Promise<void> {
-  const [from, to] = option('seeds', '201-220').split('-').map(Number)
-  if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) throw new Error('--seeds must look like 201-220')
+  const [from, to] = option('seeds', '301-320').split('-').map(Number)
+  if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) throw new Error('--seeds must look like 301-320')
   const processes = Number(option('jobs', '3'))
   if (!Number.isInteger(processes) || processes < 1) throw new Error('--jobs must be a positive integer')
   const only = option('scenario', '')

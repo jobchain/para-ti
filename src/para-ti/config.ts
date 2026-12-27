@@ -37,7 +37,7 @@ export const INTEREST_DEFAULTS: Readonly<ParaTiConfig> = Object.freeze({ ...PARA
 /** For the sake of topic variety, a post is only passed over by one worth at least this share of its score. */
 export const TOPIC_VARIETY_FLOOR = 0.7
 /** Topic variety looks for an alternative among this many of the next posts (a bound on the cost, not a matter of taste). */
-export const TOPIC_VARIETY_LOOKAHEAD = 200
+export const TOPIC_VARIETY_LOOKAHEAD = 500
 
 /** Constants of the interest model (interest.ts; README.md, "The interest model"). */
 export const INTEREST = Object.freeze({
@@ -50,7 +50,7 @@ export const INTEREST = Object.freeze({
   usualRate: 0.15,
   /** Half-life of what the viewer was shown and did. */
   halfLifeDays: 45,
-  /** A "Not interested" counts as this many more times shown without a reaction. */
+  /** A "Not interested" counts as this many more times shown without a reaction, for somebody who reacts at `usualRate`. */
   rejectionShown: 5,
   followed: 2,
   subscribed: 3,

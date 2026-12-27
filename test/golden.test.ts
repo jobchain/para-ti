@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runPipeline } from '../src/core/run-pipeline.js'
-import { INTEREST, INTEREST_DEFAULTS, PARA_TI_DEFAULTS, PARA_TI_WEIGHTS } from '../src/para-ti/config.js'
+import { INTEREST, INTEREST_DEFAULTS, PARA_TI_DEFAULTS, PARA_TI_WEIGHTS, TOPIC_VARIETY_LOOKAHEAD } from '../src/para-ti/config.js'
 import { learnInterests, type ViewerFact } from '../src/para-ti/interest.js'
 import { anonymousQuery, type ParaTiCandidate, type ParaTiQuery, tagsOf } from '../src/para-ti/model.js'
 import { seeLessStrength } from '../src/para-ti/scoring.js'
@@ -128,6 +128,7 @@ describe('golden values', () => {
       `\`taste\` and \`author\` together multiply or divide by ${INTEREST.personalLimit} at most, and quality by ${INTEREST.qualityLimit}`,
       `half its weight every ${INTEREST.halfLifeDays} days`,
       `counts as ${INTEREST.rejectionShown} more times shown`,
+      `or is more than ${TOPIC_VARIETY_LOOKAHEAD} posts away`,
       `At most ${INTEREST_DEFAULTS.maxPerTopicInWindow} posts of the same topic in any ${INTEREST_DEFAULTS.authorWindow}`,
     ]) {
       assert.ok(readme.includes(text), text)
@@ -186,14 +187,14 @@ const ANONYMOUS_GOLDEN: string[] = [
   'g08 0.16389837511144656 recent',
 ]
 const INTEREST_GOLDEN: string[] = [
-  'g03 2.8000303652373155 follows',
-  'g05 2.0030204891586334 subscribed',
-  'g02 1.7927591352440624 follows',
-  'g04 1.2837502158813463 subscribed',
-  'g01 1.7642641471247744 follows',
-  'g07 1.0687830696730274 recent',
-  'g12 0.9713211647988761 follows',
-  'g10 0.6461914860760588 author_affinity',
-  'g06 0.47200128614506986 recent',
-  'g08 0.14611930967063042 recent',
+  'g03 2.2643897774829105 follows',
+  'g05 1.8313122930037709 subscribed',
+  'g02 1.6772984490127627 follows',
+  'g04 1.2184598955167387 subscribed',
+  'g01 1.6506386493567358 follows',
+  'g07 0.9945462415145457 recent',
+  'g12 0.8880550145036724 follows',
+  'g10 0.6126001154641545 popular',
+  'g06 0.42503309391422284 recent',
+  'g08 0.14393988568688373 recent',
 ]

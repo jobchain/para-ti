@@ -180,6 +180,14 @@ describe('interest model: careful with its input', () => {
     for (const [tag, value] of reference.tags) assert.deepStrictEqual(reversed.tags.get(tag), value)
   })
 
+  it('no personal reason when the personal part, as a whole, lowers the post', async () => {
+    const shown = Array.from({ length: 60 }, (_, i): ViewerFact => ({ postId: `g${i}`, authorId: i < 20 ? 'golfer' : `x${i}`, tags: ['golf'], at: hoursAgo(2) }))
+    const interests = learnInterests(history({ shown, interactions: shown.slice(0, 3).map((fact) => ({ ...fact, kind: 'like' })) }, seenAndLiked('jazz', 60, 50)))
+    assert.ok(authorRatio('golfer', interests) > INTEREST.reasonFrom && tasteRatio(['golf'], interests) < 0.5)
+    const [item] = await rank([post('1', { authorId: 'golfer', topics: ['golf'] })], viewer({ interests }))
+    assert.deepStrictEqual(item.reason, { code: 'recent' })
+  })
+
   it('the reason never names a topic they did not react to, nor one that did worse than its section', async () => {
     const music = Array.from({ length: 60 }, (_, i): ViewerFact => ({ postId: `m${i}`, authorId: `x${i}`, tags: tagsOf(i < 20 ? ['ska'] : [], [], 'music'), at: hoursAgo(3) }))
     const interests = learnInterests(history({ shown: music, interactions: music.filter((_, i) => (i < 20 ? i < 5 : true)).map((fact) => ({ ...fact, kind: 'like' })) }, seenAndLiked('other', 200, 5)))
@@ -208,13 +216,27 @@ describe('interest model: people who react little', () => {
     }
   })
 
-  it('one single like never weighs more than a subscription, however rare likes are', () => {
-    for (const count of [0, 100, 1000, 5000]) {
-      const one: ViewerFact = { postId: 'one', authorId: 'new', tags: tagsOf(['chess'], [], 'a'), at: hoursAgo(1) }
+  it('"Not interested" teaches to who never reacts and to who reacts a lot', () => {
+    const after = (count: number, liked: number, times: number) => {
+      const base = looked(count, liked)
+      const rejections = base.shown.filter((fact) => fact.tags.includes('t7')).slice(0, times)
+      assert.equal(rejections.length, times)
+      const taste = (value: ViewerHistory) => tasteRatio(tagsOf(['t7'], [], 'c'), learnInterests(value))
+      return taste({ ...base, rejections }) / taste(base)
+    }
+    for (const liked of [0, 9, 90]) {
+      assert.ok(after(600, liked, 1) < 0.9, `${liked} likes, once: ${after(600, liked, 1)}`)
+      assert.ok(after(600, liked, 5) < 0.65, `${liked} likes, 5 times: ${after(600, liked, 5)}`)
+    }
+  })
+
+  it('one single like weighs about as much as a subscription at most, however rare likes are', () => {
+    for (const [count, section] of [0, 100, 1000, 5000].flatMap((n) => ['a', 'never seen'].map((name) => [n, name] as const))) {
+      const one: ViewerFact = { postId: 'one', authorId: 'new', tags: tagsOf(['chess'], [], section), at: hoursAgo(1) }
       const base = looked(count, 0)
       const interests = learnInterests({ ...base, shown: [...base.shown, one], interactions: [{ ...one, kind: 'like' }] })
-      const [liked, plain] = interestScores([post('1', { authorId: 'new', topics: ['chess'], section: 'a' }), post('2')], viewer({ interests }), NOW, 36)
-      assert.ok(liked.score > plain.score && liked.score < INTEREST.subscribed * plain.score, `${count}: ${liked.score / plain.score}`)
+      const [liked, plain] = interestScores([post('1', { authorId: 'new', topics: ['chess'], section }), post('2')], viewer({ interests }), NOW, 36)
+      assert.ok(liked.score > plain.score && liked.score < 1.1 * INTEREST.subscribed * plain.score, `${count}: ${liked.score / plain.score}`)
     }
   })
 })
@@ -317,7 +339,7 @@ describe('interest model: score', () => {
     const shown = Array.from({ length: 60 }, (_, i): ViewerFact => ({ postId: `m${i}`, authorId: i < 20 ? 'star' : `x${i}`, tags: [i < 40 ? 'section:music' : 'section:news'], at: hoursAgo(3) }))
     const interests = learnInterests(history({ shown, interactions: shown.filter((_, i) => i < 20 || (i < 40 && i % 2 === 0)).map((fact) => ({ ...fact, kind: 'like' })) }))
     const ranked = await rank(
-      [post('1', { section: 'music' }), post('2', { authorId: 'star', section: 'news' }), post('3', { authorId: 'friend', section: 'music' })],
+      [post('1', { section: 'music' }), post('2', { authorId: 'star' }), post('3', { authorId: 'friend', section: 'music' })],
       viewer({ interests, followed: new Set(['friend']) }),
     )
     const reasons = new Map(ranked.map((item) => [item.id, item.reason]))

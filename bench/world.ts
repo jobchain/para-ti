@@ -28,7 +28,7 @@ export interface Scenario {
   stuffingShare: number
   /** Share of authors whose every post gets `BOUGHT_LIKES` fake views and likes as soon as it is published. */
   cheatingShare: number
-  /** Reactions per post enjoyed, against the general scenario (1 = about 16 reactions per 100 posts looked at). */
+  /** Likes, comments and saves per post enjoyed, against the general scenario; "Not interested" does not change (1 = about 16 reactions per 100 posts looked at). */
   reactions: number
   /** Share of people who look and never react. */
   silentShare: number

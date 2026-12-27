@@ -13,6 +13,7 @@ import {
   topicMatch,
   type ViewerSignals,
 } from '../src/para-ti/scoring.js'
+import { TOPIC_VARIETY_LOOKAHEAD } from '../src/para-ti/config.js'
 import { assertClose } from './helpers.js'
 
 const NOW = new Date('2026-11-22T12:00:00Z')
@@ -233,10 +234,18 @@ describe('Para ti: diversity', () => {
   })
 
   it('topics: the cost stays bounded when everything is about the same topic', () => {
-    const items = Array.from({ length: 10_000 }, (_, i) => ({ authorId: `a${i}`, topics: ['jazz'], score: 1 - i / 1e6 }))
-    const before = process.cpuUsage()
+    let looked = 0
+    const topics = ['jazz']
+    const items = Array.from({ length: 3000 }, (_, i) => ({
+      authorId: `a${i}`,
+      score: 1 - i / 1e6,
+      get topics() {
+        looked++
+        return topics
+      },
+    }))
     assert.equal(diversify(items, { ...rules, maxPerTopic: 4, topicFloor: 0.7 }).length, items.length)
-    assert.ok(process.cpuUsage(before).user < 3_000_000, 'less than 3 s of CPU (without the bound it takes about 7)')
+    assert.ok(looked < items.length * (TOPIC_VARIETY_LOOKAHEAD + 5), `${looked} looks (without the bound, about ${items.length ** 2 / 2})`)
   })
 
   it('topics: the window slides (a topic is allowed again once its posts leave it)', () => {

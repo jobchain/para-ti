@@ -66,7 +66,8 @@ const DAY_MS = 24 * 3600_000
  * `INTEREST.halfLifeDays`; one with an invalid date is ignored and one "from the future" (clock skew) weighs 1. The
  * same reaction to the same post counts once, the latest (twenty comments in one conversation are one sign). A post
  * the viewer reacted to without being in `shown` (they found it in another place) counts as shown once. A rejection
- * counts as `INTEREST.rejectionShown` more times shown without a reaction. The result does not depend on the order of
+ * counts as `INTEREST.rejectionShown` more times shown without a reaction (more if the viewer rarely reacts), for its
+ * author and topics (its section, if it has no topics); it does not change the usual rate. The result does not depend on the order of
  * the input.
  */
 export function learnInterests(history: ViewerHistory): ViewerInterests {
@@ -81,10 +82,7 @@ export function learnInterests(history: ViewerHistory): ViewerInterests {
     interactions.filter((fact) => !shownIds.has(fact.postId)),
     () => 'shown',
   )
-  const looks: Array<{ fact: ViewerFact; weight: number }> = [
-    ...[...shown, ...elsewhere].map((fact) => ({ fact, weight: weightOf(fact.at) })),
-    ...latestOnce(history.rejections ?? [], () => 'rejection').map((fact) => ({ fact, weight: weightOf(fact.at) * INTEREST.rejectionShown })),
-  ]
+  const looks = [...shown, ...elsewhere].map((fact) => ({ fact, weight: weightOf(fact.at) }))
 
   const tags = new Map<string, Tally>()
   const authors = new Map<string, Tally>()
@@ -96,11 +94,19 @@ export function learnInterests(history: ViewerHistory): ViewerInterests {
     tally(authors, fact.authorId).reactions += points
     for (const tag of new Set(fact.tags)) tally(tags, tag).reactions += points
   }
+  for (const { weight } of looks) times += weight
+  const usualRate = (reactions + INTEREST.usualRate * INTEREST.evidence) / (times + INTEREST.evidence)
+
+  // A rejection is an answer, not silence: for somebody who rarely reacts it has to weigh as much more as silence weighs less.
+  const rejection = INTEREST.rejectionShown * scarcity(usualRate)
+  for (const fact of latestOnce(history.rejections ?? [], () => 'rejection')) {
+    // About the most specific thing: rejecting a post about golf says nothing against the whole section.
+    const topics = fact.tags.filter((tag) => !isSection(tag))
+    looks.push({ fact: topics.length > 0 ? { ...fact, tags: topics } : fact, weight: weightOf(fact.at) * rejection })
+  }
   for (const { fact, weight } of looks) {
-    times += weight
     for (const tag of new Set(fact.tags)) tally(tags, tag).shown += weight
   }
-  const usualRate = (reactions + INTEREST.usualRate * INTEREST.evidence) / (times + INTEREST.evidence)
 
   // Second pass, once the tags are known: what each author would be expected to get just for what they write about.
   const learned: ViewerInterests = { usualRate, tags, authors }
@@ -148,8 +154,11 @@ const isSection = (tag: string) => tag.startsWith(SECTION_TAG_PREFIX)
  * the number of reactions one would EXPECT: with one reaction per 100 posts, ten posts without any mean nothing.
  */
 function evidenceNeeded(interests: ViewerInterests): number {
-  return INTEREST.evidence * Math.max(1, INTEREST.usualRate / interests.usualRate)
+  return INTEREST.evidence * scarcity(interests.usualRate)
 }
+
+/** How many times less than assumed somebody reacts (1 if they react as much or more). */
+const scarcity = (usualRate: number) => Math.max(1, INTEREST.usualRate / usualRate)
 
 /** Reaction rate of a tag, pulled towards `prior` while there is little evidence. */
 function rateOf(tag: string, prior: number, interests: ViewerInterests): number {
@@ -246,7 +255,7 @@ export function interestScores(
     const factors: InterestFactors = {
       taste: interests === undefined ? 1 : tasteRatio(candidate.tags, interests),
       // "See less of @author" takes away what the relation and the past reactions ADD (all of it when just requested).
-      // Silence never lowers an author they pay for: subscribing says more than not reacting.
+      // The past never lowers an author they pay for: subscribing says more. "See less" and the topics still do.
       author: interests === undefined ? 1 : less(Math.max(relation === INTEREST.subscribed ? 1 : 0, authorRatio(candidate.authorId, interests)), seeLess),
       relation: less(relation, seeLess),
       quality: bounded(Math.pow(engagementRate(candidate, usual) / usual, INTEREST.qualityWeight), INTEREST.qualityLimit),
@@ -279,10 +288,12 @@ export function explainInterest(
     if (signals.followed.has(candidate.authorId)) return { code: 'follows' }
   }
   const { author, taste, quality } = factors
-  const best = Math.max(author, taste, quality)
+  // A personal reason is only true if the personal part, as a whole, raised the post.
+  const personal = author * taste >= INTEREST.reasonFrom
+  const best = Math.max(personal ? Math.max(author, taste) : 0, quality)
   if (best >= INTEREST.reasonFrom) {
-    if (author === best) return { code: 'author_affinity' }
-    if (taste === best) {
+    if (personal && author === best) return { code: 'author_affinity' }
+    if (personal && taste === best) {
       const topic = favouriteTag(candidate, signals.interests)
       if (topic !== null) return topic
     }

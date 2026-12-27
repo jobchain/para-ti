@@ -110,7 +110,7 @@ export async function simulate(scenario: Scenario, seed: number, rank: Ranker | 
             count.saves++
             mine.history.push({ kind: 'save', post, at: now })
           }
-          if (draw(seed, `${key}/reject`) < anger * viewer.reactions) mine.rejected.push({ post, at: now })
+          if (draw(seed, `${key}/reject`) < anger && viewer.reactions > 0) mine.rejected.push({ post, at: now })
         }
         attention *= KEEP_READING
       })
