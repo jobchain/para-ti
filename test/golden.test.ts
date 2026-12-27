@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runPipeline } from '../src/core/run-pipeline.js'
-import { INTEREST, INTEREST_DEFAULTS, PARA_TI_DEFAULTS, PARA_TI_WEIGHTS, TOPIC_VARIETY_LOOKAHEAD } from '../src/para-ti/config.js'
+import { AFFINITY_POINTS, ENGAGEMENT_POINTS, INTEREST, INTEREST_DEFAULTS, PARA_TI_DEFAULTS, PARA_TI_WEIGHTS, TOPIC_VARIETY_LOOKAHEAD } from '../src/para-ti/config.js'
 import { learnInterests, type ViewerFact } from '../src/para-ti/interest.js'
 import { anonymousQuery, type ParaTiCandidate, type ParaTiQuery, tagsOf } from '../src/para-ti/model.js'
 import { seeLessStrength } from '../src/para-ti/scoring.js'
@@ -132,6 +132,9 @@ describe('golden values', () => {
       `At most ${INTEREST_DEFAULTS.maxPerTopicInWindow} posts of the same topic in any ${INTEREST_DEFAULTS.authorWindow}`,
     ]) {
       assert.ok(readme.includes(text), text)
+    }
+    for (const points of [AFFINITY_POINTS, ENGAGEMENT_POINTS]) {
+      assert.deepEqual([points.like, points.comment, points.save, points.tip], [1, 2, 2, 3]) // "A tip is the strongest reaction"
     }
     assert.equal(INTEREST.evidence, 10) // "Ten times shown weigh as much…"
     assert.equal(INTEREST.qualityWeight, 0.5) // "√quality"

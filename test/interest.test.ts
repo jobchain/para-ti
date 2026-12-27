@@ -238,6 +238,22 @@ describe('interest model: people who react little', () => {
     assert.ok(loved.score > 1.5 * INTEREST.subscribed * plain.score)
   })
 
+  it('between two authors they pay for, the one they react to more goes first, whatever each one writes about', () => {
+    const of = (authorId: string, topic: string, count: number, liked: number) => {
+      const own = <F extends ViewerFact>(fact: F): F => ({ ...fact, authorId, postId: `${authorId}-${fact.postId}` })
+      const { shown, interactions } = seenAndLiked(topic, count, liked)
+      return { shown: shown.map(own), interactions: interactions.map(own) }
+    }
+    const interests = learnInterests(
+      history(of('g', 'golf', 150, 3), of('below usual', 'golf', 80, 6), of('n', 'news', 200, 24), of('above usual', 'news', 80, 16)),
+    )
+    assert.ok(authorRatio('below usual', interests) > 1.5, 'better than expected from golf, and still below usual')
+    const posts = [post('1', { authorId: 'below usual', topics: ['golf'] }), post('2', { authorId: 'above usual', topics: ['news'] }), post('3', { authorId: 'unknown' })]
+    const [below, above, unknown] = interestScores(posts, viewer({ interests, subscribed: new Set(posts.map((item) => item.authorId)) }), NOW, 36)
+    assert.ok(above.score > unknown.score)
+    assertClose(below.score, unknown.score, 9)
+  })
+
   it('"Not interested" teaches to who never reacts and to who reacts a lot', () => {
     const after = (count: number, liked: number, times: number) => {
       const base = looked(count, liked)

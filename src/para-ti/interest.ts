@@ -255,20 +255,21 @@ export function interestScores(
         : signals.followed.has(candidate.authorId)
           ? INTEREST.followed
           : 1
-    // What was learned never lowers an author they pay for, neither by author nor by topic: subscribing says more than not
-    // reacting. "See less of @author" takes that protection away, as much as it is still in force.
+    // What was learned never lowers an author they pay for: subscribing says more than not reacting. It protects the product
+    // and not each factor: `author` is relative to the topics, so a high one can be just making up for a low `taste`.
+    // "See less of @author" takes that protection away, as much as it is still in force.
     const learned = (factor: number) => (relation === INTEREST.subscribed ? spared(factor, seeLess) : factor)
     const factors: InterestFactors = {
-      taste: interests === undefined ? 1 : learned(tasteRatio(candidate.tags, interests)),
+      taste: interests === undefined ? 1 : tasteRatio(candidate.tags, interests),
       // "See less of @author" takes away what the relation and the past reactions ADD (all of it when just requested).
-      author: interests === undefined ? 1 : less(learned(authorRatio(candidate.authorId, interests)), seeLess),
+      author: interests === undefined ? 1 : less(authorRatio(candidate.authorId, interests), seeLess),
       relation: less(relation, seeLess),
       quality: bounded(Math.pow(engagementRate(candidate, usual) / usual, INTEREST.qualityWeight), INTEREST.qualityLimit),
       freshness: Math.pow(freshness(candidate.publishedAt, now, halfLifeHours), INTEREST.freshnessWeight),
     }
     const seen = Number.isFinite(candidate.seen) && candidate.seen > 0 ? candidate.seen : 0
     const score =
-      bounded(factors.taste * factors.author, INTEREST.personalLimit) *
+      bounded(learned(factors.taste * factors.author), INTEREST.personalLimit) *
       factors.relation *
       factors.quality *
       factors.freshness *

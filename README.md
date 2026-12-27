@@ -145,9 +145,13 @@ score = (taste × author) × relation × √quality × freshness^0.3
 - **Little history, little opinion.** Ten times shown weigh as much as what is assumed without evidence, and more are
   needed the less you react: silence says little about somebody who only looks. A new viewer gets follows, quality and
   freshness; a new author starts at 1, not below.
-- **What you pay for stays.** What was learned about you (`taste` and `author`) can raise the posts of somebody you are
+- **What you pay for stays.** What was learned about you (`taste` × `author`) can raise the posts of somebody you are
   subscribed to, never lower them. Nor do your "Not interested" answers, beyond hiding their own post: to get less of an
   author you pay for, there is "See less of @author". Age, low quality and "already seen" lower them as any other post.
+- **A tip is the strongest reaction, whatever its amount.** A comment or a save counts as two likes and a paid tip as
+  three, both for your tastes and for the quality of a post. The ranker takes the number of tips and has no field for the
+  amount: a big tip does not buy more reach than a small one. In `Candidate.tips`, count people and not payments, or
+  splitting one tip into many would.
 - **Tastes change.** What you were shown and did loses half its weight every 45 days.
 - **"Not interested" teaches** if you pass the `rejections`: it counts as 5 more times shown without a reaction, or
   more if you rarely react, for the author and the topics (for the section, only if the post has no topics). "See less of @author" and "already seen" work as in the weighted sum.
