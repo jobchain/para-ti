@@ -20,5 +20,5 @@
     "outDir": ".test-build",
     "sourceMap": true
   },
-  "include": ["src", "test", "examples", "scripts"]
+  "include": ["src", "test", "examples", "scripts", "bench"]
 }

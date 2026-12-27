@@ -14,6 +14,11 @@ completa está en inglés en [README.md](README.md).
   telemetría y no envía datos a ningún sitio.
 - **Uso:** Node.js 24 o posterior (la CI prueba 24 y 26). `npm install github:jobchain/para-ti` (o desde una copia local); para desarrollar,
   `npm ci && npm test && npm run build`; ejemplo ejecutable con `npm run example`.
+- **Modelo de interés (0.3.0):** otra forma de puntuar, `interestRankingStages`, que se elige en vez de la suma con
+  pesos (que sigue igual). Mide la **tasa** (reacciones entre veces mostrado) y la compara con lo habitual en ti:
+  gusto por el tema × autor × relación × calidad × frescura. La sección ya no tapa al tema, «No me interesa» puede
+  enseñar algo, los gustos viejos pierden peso y ningún factor gana solo. `npm run bench` compara las dos en una red
+  simulada: personas inventadas, así que dice si el modelo es sólido, no cuánto gustará a personas de verdad.
 - **Alrededor del ranker (0.2.0):** tres piezas puras y opcionales, fuera de `paraTiRankingStages`:
   `oneContentOnceFilter` («un contenido, una vez»: de un original y sus copias, con `contentId` en cada copia, queda
   uno, con un orden total: de tu red (solo en una petición personalizada) > el original > el más reciente > el id

@@ -15,10 +15,11 @@ import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { runPipeline } from '../src/core/run-pipeline.js'
-import { PARA_TI_DEFAULTS, PARA_TI_WEIGHTS } from '../src/para-ti/config.js'
+import { INTEREST, INTEREST_DEFAULTS, PARA_TI_DEFAULTS, PARA_TI_WEIGHTS } from '../src/para-ti/config.js'
+import { learnInterests, type ViewerFact } from '../src/para-ti/interest.js'
 import { anonymousQuery, type ParaTiCandidate, type ParaTiQuery, tagsOf } from '../src/para-ti/model.js'
 import { seeLessStrength } from '../src/para-ti/scoring.js'
-import { paraTiRankingStages } from '../src/para-ti/stages.js'
+import { interestRankingStages, paraTiRankingStages } from '../src/para-ti/stages.js'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const NOW = new Date('2026-03-01T09:00:00Z')
@@ -79,8 +80,19 @@ const SIGNED_IN: ParaTiQuery = {
   seeLessAuthors: new Map([['dan', seeLessStrength(new Date('2026-02-14T09:00:00Z'), NOW)]]),
 }
 
-async function rank(query: ParaTiQuery): Promise<string[]> {
-  const result = await runPipeline({ sources: [{ name: 'golden', fetch: async () => [...POSTS] }], ...paraTiRankingStages(PARA_TI_DEFAULTS) }, query)
+const shown = Array.from({ length: 24 }, (_, i): ViewerFact => {
+  const about = [['cooking'], ['cycling'], ['section:music', 'jazz'], ['section:music']][i % 4]
+  return { postId: `old-${i}`, authorId: ['ana', 'cleo', 'dan', 'eve', 'gus'][i % 5], tags: about, at: hoursAgo(24 * i) }
+})
+const INTERESTS = learnInterests({
+  now: NOW,
+  shown,
+  interactions: shown.filter((_, i) => i % 4 === 0 || i % 7 === 0).map((fact, i) => ({ ...fact, kind: i % 3 === 0 ? 'comment' : 'like' })),
+  rejections: [shown[1], shown[5]],
+})
+
+async function rank(query: ParaTiQuery, ranking = paraTiRankingStages(PARA_TI_DEFAULTS)): Promise<string[]> {
+  const result = await runPipeline({ sources: [{ name: 'golden', fetch: async () => [...POSTS] }], ...ranking }, query)
   const lines = result.selected.map(({ candidate, score, reason }) =>
     [candidate.id, score.toString(), reason?.code ?? 'none', reason?.topic ?? '', reason?.topicKind ?? ''].join(' ').trimEnd(),
   )
@@ -101,6 +113,26 @@ describe('golden values', () => {
 
   it('anonymous', async () => {
     assert.deepStrictEqual(await rank(anonymousQuery(NOW)), ANONYMOUS_GOLDEN)
+  })
+
+  it('interest model, signed in', async () => {
+    assert.deepStrictEqual(await rank({ ...SIGNED_IN, interests: INTERESTS }, interestRankingStages(INTEREST_DEFAULTS)), INTEREST_GOLDEN)
+  })
+
+  it('the numbers of the interest model in README.md match INTEREST', () => {
+    const readme = readFileSync(join(ROOT, 'README.md'), 'utf8').replace(/\s+/g, ' ')
+    for (const text of [
+      `freshness^${INTEREST.freshnessWeight}`,
+      `${INTEREST.followed} if you follow them, ${INTEREST.subscribed} if you are subscribed`,
+      `the score halves every ${PARA_TI_DEFAULTS.halfLifeHours / INTEREST.freshnessWeight} h`,
+      `\`taste\` and \`author\` stay below ${INTEREST.personalLimit} and \`quality\` below ${INTEREST.qualityLimit}`,
+      `half its weight every ${INTEREST.halfLifeDays} days`,
+      `counts as ${INTEREST.rejectionShown} more times shown`,
+      `At most ${INTEREST_DEFAULTS.maxPerTopicInWindow} posts of the same topic in any ${INTEREST_DEFAULTS.authorWindow}`,
+    ]) {
+      assert.ok(readme.includes(text), text)
+    }
+    assert.equal(INTEREST.evidence, 10) // "Ten times shown weigh as much…"
   })
 
   it('the weights table in README.md matches PARA_TI_WEIGHTS', () => {
@@ -151,4 +183,16 @@ const ANONYMOUS_GOLDEN: string[] = [
   'g04 0.44921562048217667 recent',
   'g10 0.33355598782318896 popular',
   'g08 0.16389837511144656 recent',
+]
+const INTEREST_GOLDEN: string[] = [
+  'g03 2.0616073498225584 follows',
+  'g05 2.0604056397910555 subscribed',
+  'g02 1.7580272308832416 follows',
+  'g04 1.2177527650200752 subscribed',
+  'g01 1.7136230313013507 follows',
+  'g07 1.056161838663048 recent',
+  'g12 1.0023594718368387 follows',
+  'g10 0.6341664176618816 popular',
+  'g06 0.49451115662097256 recent',
+  'g08 0.0586819684853838 recent',
 ]

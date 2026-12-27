@@ -8,6 +8,7 @@ import * as api from '../src/index.js'
 import type { FeedReasonCode } from '../src/index.js'
 
 const RUNTIME_EXPORTS = [
+  'INTEREST_DEFAULTS',
   'PARA_TI_ACTIONS',
   'PARA_TI_DEFAULTS',
   'PARA_TI_WEIGHTS',
@@ -24,7 +25,10 @@ const RUNTIME_EXPORTS = [
   'countSeenBuckets',
   'diversitySelector',
   'explain',
+  'interestRankingStages',
+  'interestScorer',
   'isSeenBucketHours',
+  'learnInterests',
   'notInterestedFilter',
   'oneContentOnceFilter',
   'paraTiRankingStages',
@@ -60,6 +64,14 @@ describe('stable names', () => {
       ['weighted-sum'],
     )
     assert.strictEqual(stages.selector.name, 'author-diversity')
+  })
+
+  it('keeps the stage names of the interest model', () => {
+    const stages = api.interestRankingStages(api.INTEREST_DEFAULTS)
+    assert.deepStrictEqual(
+      [...stages.filters, ...stages.scorers, stages.selector].map((stage) => stage.name),
+      ['seen', 'not-interested', 'interest', 'author-diversity'],
+    )
   })
 
   it('keeps the name of the one-content-once filter (not part of the ranking stages)', () => {

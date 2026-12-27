@@ -15,6 +15,11 @@ export interface ParaTiConfig {
   /** Window (in posts) and maximum per author inside it. */
   authorWindow: number
   maxPerAuthorInWindow: number
+  /**
+   * Maximum number of posts sharing a topic or genre inside `authorWindow`. It gives way when the alternative scores
+   * much worse (`TOPIC_VARIETY_FLOOR`). Missing = no limit.
+   */
+  maxPerTopicInWindow?: number
 }
 
 /** Reasonable defaults: a starting point, tune them for your product. */
@@ -24,6 +29,34 @@ export const PARA_TI_DEFAULTS: Readonly<ParaTiConfig> = Object.freeze({
   maxSameAuthorRun: 1,
   authorWindow: 10,
   maxPerAuthorInWindow: 3,
+})
+
+/** Defaults for the interest model (`interestRankingStages`): the same, plus topic variety. */
+export const INTEREST_DEFAULTS: Readonly<ParaTiConfig> = Object.freeze({ ...PARA_TI_DEFAULTS, maxPerTopicInWindow: 4 })
+
+/** For the sake of topic variety, a post is only passed over by one worth at least this share of its score. */
+export const TOPIC_VARIETY_FLOOR = 0.7
+
+/** Constants of the interest model (interest.ts; README.md, "The interest model"). */
+export const INTEREST = Object.freeze({
+  /** Times shown that a taste needs to weigh as much as what is assumed without evidence. */
+  evidence: 10,
+  /** Reactions per time shown assumed for somebody without history. */
+  usualRate: 0.15,
+  /** Half-life of what the viewer was shown and did. */
+  halfLifeDays: 45,
+  /** A "Not interested" counts as this many more times shown without a reaction. */
+  rejectionShown: 5,
+  followed: 2,
+  subscribed: 3,
+  /** The most that taste, and that the author, can multiply a score. */
+  personalLimit: 6,
+  /** The most that the reactions of other people can multiply a score. */
+  qualityLimit: 2,
+  /** Exponent of freshness: with a 36 h half-life, the score halves every 36 / 0.3 = 120 h. */
+  freshnessWeight: 0.3,
+  /** From this ratio on, a factor is worth giving as the reason. */
+  reasonFrom: 1.1,
 })
 
 /**

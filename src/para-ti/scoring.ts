@@ -148,10 +148,15 @@ export function engagementPriorRate(candidates: readonly Candidate[]): number {
 
 /** E: interaction quality with a Bayesian prior, in (0, 1). No data = 0.5. */
 export function engagement(candidate: Candidate, priorRate: number): number {
+  const rate = engagementRate(candidate, priorRate)
+  return rate / (rate + priorRate)
+}
+
+/** Interactions per view, pulled towards `priorRate` while there are few views. */
+export function engagementRate(candidate: Candidate, priorRate: number): number {
   const interactions = weightedInteractions(candidate)
   const views = Math.max(nonNegative(candidate.views), interactions)
-  const rate = (interactions + priorRate * ENGAGEMENT_PRIOR_VIEWS) / (views + ENGAGEMENT_PRIOR_VIEWS)
-  return rate / (rate + priorRate)
+  return (interactions + priorRate * ENGAGEMENT_PRIOR_VIEWS) / (views + ENGAGEMENT_PRIOR_VIEWS)
 }
 
 /** F: freshness with half-life `halfLifeHours`, in (0, 1]. A post "from the future" (clock skew) is worth 1. */
@@ -253,31 +258,60 @@ export interface DiversityRules {
   /** In every `window` consecutive posts, at most `maxPerWindow` by the same author. */
   window: number
   maxPerWindow: number
+  /** In every `window` consecutive posts, at most this many that share a topic. Missing = no limit. */
+  maxPerTopic?: number
+  /** Topic variety only passes over a post for one worth at least this share of its score (0 = always). */
+  topicFloor?: number
+}
+
+/** What `diversify` looks at. Without `topics` only the author rules apply. */
+export interface DiversityItem {
+  authorId: string
+  topics?: readonly string[]
+  score?: number
 }
 
 /**
- * Greedy re-ranking: at each position, the best remaining item that does not break the rules; if none does (few
- * authors left), the best remaining one. Never removes items: returns a permutation of the input.
+ * Greedy re-ranking: at each position, the best remaining item that breaks no rule. The author rules come first: if no
+ * item respects the topic rule too (or only much worse ones do, `topicFloor`), the best one that respects the author
+ * rules; if none does (few authors left), the best remaining one. Never removes items: returns a permutation of the
+ * input.
  */
-export function diversify<T extends { authorId: string }>(sorted: readonly T[], rules: DiversityRules): T[] {
+export function diversify<T extends DiversityItem>(sorted: readonly T[], rules: DiversityRules): T[] {
   const maxRun = Math.max(1, Math.floor(rules.maxSameAuthorRun))
   const window = Math.max(1, Math.floor(rules.window))
   const maxPerWindow = Math.max(1, Math.floor(rules.maxPerWindow))
+  const maxPerTopic = rules.maxPerTopic === undefined ? Infinity : Math.max(1, Math.floor(rules.maxPerTopic))
+  const topicFloor = rules.topicFloor ?? 0
   const remaining = [...sorted]
   const result: T[] = []
-  const inWindow = new Map<string, number>()
+  const authorsInWindow = new Map<string, number>()
+  const topicsInWindow = new Map<string, number>()
+  const topicsOf = (item: T): ReadonlySet<string> => new Set(maxPerTopic === Infinity ? [] : item.topics)
+  const count = (item: T, change: 1 | -1) => {
+    authorsInWindow.set(item.authorId, (authorsInWindow.get(item.authorId) ?? 0) + change)
+    for (const topic of topicsOf(item)) topicsInWindow.set(topic, (topicsInWindow.get(topic) ?? 0) + change)
+  }
   let runAuthor: string | null = null
   let runLength = 0
 
   while (remaining.length > 0) {
     let pick = 0
+    /** Lowest score that may pass over the best item allowed by the author rules; `null` until that item is found. */
+    let floor: number | null = null
     for (let i = 0; i < remaining.length; i++) {
-      const author = remaining[i].authorId
-      const breaksRun = author === runAuthor && runLength >= maxRun
-      const breaksWindow = (inWindow.get(author) ?? 0) >= maxPerWindow
-      if (!breaksRun && !breaksWindow) {
+      const item = remaining[i]
+      if (floor !== null && (item.score ?? 0) < floor) break
+      if (item.authorId === runAuthor && runLength >= maxRun) continue
+      if ((authorsInWindow.get(item.authorId) ?? 0) >= maxPerWindow) continue
+      const repeatsTopic = maxPerTopic !== Infinity && (item.topics ?? []).some((topic) => (topicsInWindow.get(topic) ?? 0) >= maxPerTopic)
+      if (!repeatsTopic) {
         pick = i
         break
+      }
+      if (floor === null) {
+        pick = i
+        floor = (item.score ?? 0) * topicFloor
       }
     }
     const [chosen] = remaining.splice(pick, 1)
@@ -288,14 +322,9 @@ export function diversify<T extends { authorId: string }>(sorted: readonly T[], 
       runAuthor = chosen.authorId
       runLength = 1
     }
-    inWindow.set(chosen.authorId, (inWindow.get(chosen.authorId) ?? 0) + 1)
-    if (result.length > window - 1) {
-      // The window for the next pick is the last `window − 1` chosen items.
-      const leaving = result[result.length - window]
-      if (leaving !== undefined) {
-        inWindow.set(leaving.authorId, (inWindow.get(leaving.authorId) ?? 1) - 1)
-      }
-    }
+    count(chosen, 1)
+    // The window for the next pick is the last `window − 1` chosen items.
+    if (result.length >= window) count(result[result.length - window], -1)
   }
   return result
 }

@@ -2,6 +2,7 @@
  * Types of the "Para ti" pipeline: the query (`ParaTiQuery`), the candidate (`ParaTiCandidate`) and the reason
  * (`FeedReason`, "Why am I seeing this?"). No database ids: everything is a string.
  */
+import type { ViewerInterests } from './interest.js'
 import type { Candidate, ViewerSignals } from './scoring.js'
 
 /**
@@ -14,6 +15,8 @@ export interface ParaTiQuery extends ViewerSignals {
   now: Date
   /** Are the optional engagement signals ("Not interested", "See less of @author", qualified views) used for this ranking? */
   signals: boolean
+  /** What was learned about the viewer (`learnInterests`). Only the interest model uses it; without it, nothing personal but follows. */
+  interests?: ViewerInterests
 }
 
 /** A candidate: what the ranker scores, plus where each tag comes from (to explain the topic). */

@@ -207,6 +207,32 @@ describe('Para ti: diversity', () => {
     assert.equal(out.map((item) => item.authorId).join(''), 'AABAA')
   })
 
+  it('topics: at most `maxPerTopic` of the same one in the window, after the author rules', () => {
+    const items = ['jazz', 'jazz', 'jazz', 'jazz', 'golf', 'jazz'].map((topic, i) => ({ id: `${topic}${i}`, authorId: `a${i}`, topics: [topic], score: 1 - i / 100 }))
+    const out = diversify(items, { ...rules, maxPerTopic: 2, topicFloor: 0.7 })
+    assert.deepStrictEqual(
+      out.map((item) => item.id),
+      ['jazz0', 'jazz1', 'golf4', 'jazz2', 'jazz3', 'jazz5'],
+    )
+  })
+
+  it('topics: a much worse post does not pass over a good one for the sake of variety', () => {
+    const items = [
+      { id: 'j0', authorId: 'a', topics: ['jazz'], score: 1 },
+      { id: 'j1', authorId: 'b', topics: ['jazz'], score: 0.9 },
+      { id: 'g2', authorId: 'c', topics: ['golf'], score: 0.62 },
+    ]
+    const order = (topicFloor: number) => diversify(items, { ...rules, maxPerTopic: 1, topicFloor }).map((item) => item.id)
+    assert.deepStrictEqual(order(0.7), ['j0', 'j1', 'g2'])
+    assert.deepStrictEqual(order(0.6), ['j0', 'g2', 'j1'])
+  })
+
+  it('topics: the window slides (a topic is allowed again once its posts leave it)', () => {
+    const items = 'JJJGGG'.split('').map((topic, i) => ({ authorId: `a${i}`, topics: [topic], score: 1 }))
+    const out = diversify(items, { maxSameAuthorRun: 1, window: 2, maxPerWindow: 1, maxPerTopic: 1 })
+    assert.equal(out.map((item) => item.topics[0]).join(''), 'JGJGJG')
+  })
+
   it('empty list and a single author', () => {
     assert.deepStrictEqual(diversify([], rules), [])
     assert.deepStrictEqual(

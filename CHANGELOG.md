@@ -3,6 +3,21 @@
 All notable changes to this project are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - Unreleased
+
+Additive release: the weighted sum does not change (its golden values and tests are the same).
+
+### Added
+
+- The interest model, a second way to score: `interestRankingStages`, `interestScorer` (stage name `interest`),
+  `INTEREST_DEFAULTS`, `learnInterests` and `ParaTiQuery.interests`. It multiplies ratios against what is usual for the
+  viewer, measured as reactions divided by times shown, instead of adding up counts. It fixes two faults of the weighted
+  sum: the section hid the topic, and what was shown a lot looked like a favourite. "Not interested" answers can teach
+  about the topic and the author, and tastes fade with a 45-day half-life.
+- Topic variety in the selector: `ParaTiConfig.maxPerTopicInWindow` (optional; 4 in `INTEREST_DEFAULTS`, no limit in
+  `PARA_TI_DEFAULTS`).
+- `npm run bench`: compares this version with a published one in a simulated network (`bench/`, not part of the package).
+
 ## [0.2.0] - 2026-12-26
 
 Additive release: nothing that existed changes behaviour (the golden values and every earlier test are unchanged).

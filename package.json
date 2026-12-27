@@ -1,6 +1,6 @@
 {
   "name": "@jobchain/para-ti",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Staged recommendation pipeline and a transparent \"For you\" feed ranker in plain TypeScript, with no runtime dependencies.",
   "license": "Apache-2.0",
   "repository": {
@@ -46,6 +46,7 @@
     "compile:test": "node -e \"require('node:fs').rmSync('.test-build',{recursive:true,force:true})\" && tsc -p tsconfig.json",
     "test": "npm run compile:test && node --test --test-concurrency=2 \".test-build/test/**/*.test.js\"",
     "example": "npm run compile:test && node .test-build/examples/basic.js",
+    "bench": "npm run compile:test && node .test-build/bench/run.js",
     "check:history": "npm run compile:test && node .test-build/scripts/check-history.js",
     "prepare": "npm run build",
     "prepublishOnly": "npm run typecheck && npm test && npm run check:history && npm run build"

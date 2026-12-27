@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .test-build/
+.bench/
 coverage/
 *.log
 *.tsbuildinfo

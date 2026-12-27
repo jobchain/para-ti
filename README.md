@@ -115,6 +115,53 @@ Every selected item carries a `FeedReason` computed from the same components tha
 `follows`, or the component that contributes the most (`author_affinity`, `topic` with the tag and its origin,
 `popular`, `recent`). Anonymous viewers only get `popular` or `recent`. Your client renders the text.
 
+## The interest model
+
+Since 0.3.0 there is a second way to score, `interestRankingStages`: same stages, filters and reasons, another scorer.
+The weighted sum of above is still there and has not changed; choose one or the other.
+
+The weighted sum counts what you did: with 40 reactions to posts of a section, 30 of them about jazz, a jazz post and a
+golf post of that section get the same score, because the section always collects the most reactions. And a topic you are
+shown a lot looks like a favourite just because it is shown a lot. The interest model measures the **rate**, reactions
+divided by times shown, and compares it with what is usual for you:
+
+```
+score = taste × author × relation × quality × freshness^0.3
+```
+
+| Factor      | 1 means                               | How it is measured                                                                        |
+| ----------- | ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `taste`     | you react to these topics as usual    | rate of its topics; with little evidence, that of its section; with none, your usual one  |
+| `author`    | what their topics explain, no more    | your reactions to the author against the ones expected from what they write about         |
+| `relation`  | no relation                           | 2 if you follow them, 3 if you are subscribed                                             |
+| `quality`   | people react to it as to any other    | the same rate with a prior as the weighted sum                                            |
+| `freshness` | just published                        | the same half-life, softened: with 36 h, the score halves every 120 h                     |
+
+- **No factor wins alone.** `taste` and `author` stay below 6 and `quality` below 2: a viral post, or one with bought
+  likes, cannot more than double.
+- **Little history, little opinion.** Ten times shown weigh as much as what is assumed without evidence. A new viewer
+  gets follows, quality and freshness; a new author starts at 1, not below.
+- **Tastes change.** What you were shown and did loses half its weight every 45 days.
+- **"Not interested" teaches** if you pass the `rejections`: it counts as 5 more times shown without a reaction, for the
+  topics and for the author. "See less of @author" and "already seen" work as in the weighted sum.
+- **Topic variety.** At most 4 posts of the same topic in any 10, unless the alternative scores less than 70 %
+  (`maxPerTopicInWindow`; the weighted sum accepts it too, off by default).
+
+```ts
+const query: ParaTiQuery = {
+  ...anonymousQuery(now),
+  viewerId: 'viewer-1',
+  personalised: true,
+  // Facts: { postId, authorId, tags, at }, and `kind` in the interactions. Your own posts, out.
+  interests: learnInterests({ now, shown, interactions, rejections }),
+}
+const definition = { sources, ...interestRankingStages(INTEREST_DEFAULTS) }
+```
+
+`npm run bench` compares both in a simulated network ([`bench/`](bench/README.md)): the interest model does better in its nine
+scenarios, at the price of a bit less variety. They are invented people: it says that the model is sound, not how much
+real people will like it.
+
 ## Quick start
 
 Install: `npm install github:jobchain/para-ti`
@@ -275,7 +322,7 @@ one is a breaking change.
 
 | What                                       | Value                                                                       |
 | ------------------------------------------ | --------------------------------------------------------------------------- |
-| Stage names (`StageReport.name`)           | `seen` and `not-interested` (filters), `weighted-sum` (scorer), `author-diversity` (selector); `one-content-once` (`oneContentOnceFilter`) |
+| Stage names (`StageReport.name`)           | `seen` and `not-interested` (filters), `weighted-sum` and `interest` (scorers), `author-diversity` (selector); `one-content-once` (`oneContentOnceFilter`) |
 | Accepted seen window lengths               | at least 1, 2, 3, 4, 6, 8, 12 and 24 hours (`isSeenBucketHours`); the default is not part of it |
 | Section tag prefix (`SECTION_TAG_PREFIX`)  | `section:`                                                                  |
 | Reason codes (`FeedReasonCode`)            | `subscribed`, `follows`, `author_affinity`, `topic`, `popular`, `recent`    |
@@ -289,7 +336,8 @@ their `name`, never by message.
 - **Event collection.** It does not collect impressions, clicks or watch time; it only reads the aggregates you pass in.
 - **Blocking and muting.** The ranker does not know about blocked or muted authors: exclude them in your sources or
   add your own `Filter`.
-- **A trained model.** The components are interpretable heuristics; the weighted-sum design leaves room for one.
+- **A trained model.** The weighted sum is a set of interpretable heuristics and the interest model only counts, per
+  viewer; the design leaves room for one.
 
 ## Privacy
 
@@ -305,6 +353,7 @@ npm ci
 npm test               # compiles with tsc and runs node:test
 npm run typecheck
 npm run build          # emits dist/ (JS + .d.ts)
+npm run bench          # compares this version with v0.2.0 in a simulated network (bench/README.md)
 npm run check:history  # before a push or release: the same scan over the whole git history
 ```
 
