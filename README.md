@@ -154,7 +154,9 @@ score = (taste × author) × relation × √quality × freshness^0.3
   splitting one tip into many would.
 - **Tastes change.** What you were shown and did loses half its weight every 45 days.
 - **"Not interested" teaches** if you pass the `rejections`: it counts as 5 more times shown without a reaction, or
-  more if you rarely react, for the author and the topics (for the section, only if the post has no topics). "See less of @author" and "already seen" work as in the weighted sum.
+  more if you rarely react, for the author and the topics (for the section, only if the post has no topics).
+- **"Already seen" and "See less of @author"** lower the score as in the weighted sum. "See less" fades at the same pace,
+  but here, meanwhile, it also lets what was learned lower an author you are subscribed to.
 - **Topic variety.** At most 4 posts of the same topic in any 10, unless the alternative scores less than 70 %
   or is more than 500 posts away (`maxPerTopicInWindow`; the weighted sum accepts it too, off by default).
 
