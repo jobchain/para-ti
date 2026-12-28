@@ -28,6 +28,10 @@ export interface Scenario {
   stuffingShare: number
   /** Share of authors whose every post gets `BOUGHT_LIKES` fake views and likes as soon as it is published. */
   cheatingShare: number
+  /** Share of authors whose posts hold the attention whether or not people enjoy them (clickbait). */
+  baitShare: number
+  /** How much longer people look at what they enjoy (1 = about 2.5 times; 0 = the time says nothing). */
+  watch: number
   /** Likes, comments and saves per post enjoyed, against the general scenario; "Not interested" does not change (1 = about 16 reactions per 100 posts looked at). */
   reactions: number
   /** Share of people who look and never react. */
@@ -58,6 +62,8 @@ const BASE: Scenario = {
   driftShare: 0.3,
   stuffingShare: 0,
   cheatingShare: 0,
+  baitShare: 0,
+  watch: 1,
   reactions: 1,
   silentShare: 0,
   fatigue: 0.9,
@@ -74,6 +80,9 @@ export const SCENARIOS: readonly Scenario[] = [
   { ...BASE, name: 'bought-likes', description: '10 % of authors buy likes', cheatingShare: 0.1 },
   { ...BASE, name: 'quiet', description: 'people react ten times less', reactions: 0.1 },
   { ...BASE, name: 'silent', description: 'people react ten times less and half of them never', reactions: 0.1, silentShare: 0.5 },
+  { ...BASE, name: 'clickbait', description: '15 % of authors hold the attention without being enjoyed', baitShare: 0.15 },
+  { ...BASE, name: 'useless-time', description: 'watch time says nothing about enjoyment', watch: 0 },
+  { ...BASE, name: 'quiet-clickbait', description: 'quiet people and 15 % of clickbait', reactions: 0.1, baitShare: 0.15 },
   { ...BASE, name: 'picky', description: 'people who decide in another way', mind: 'picky' },
   { ...BASE, name: 'no-fatigue', description: 'people never tire of a topic', fatigue: 1 },
 ]
@@ -84,6 +93,8 @@ export interface Author {
   quality: number
   stuffer: boolean
   cheater: boolean
+  /** Clickbait: people stay longer on their posts, enjoyed or not. */
+  bait: boolean
   /** Hours since the start at which they joined (new authors join during the run). */
   joined: number
 }
@@ -97,6 +108,8 @@ export interface WorldPost {
   quality: number
   section: string
   tags: readonly string[]
+  /** Seconds it takes to read or watch it whole at a normal pace. Public, like the text itself. */
+  length: number
 }
 
 export interface Viewer {
@@ -110,6 +123,8 @@ export interface Viewer {
   reactions: number
   /** Hidden personal bond with some authors, whatever they post about. */
   bonds: ReadonlyMap<string, number>
+  /** Hidden: how slowly they read (1 = normal). */
+  pace: number
 }
 
 export interface World {
@@ -152,6 +167,7 @@ export function buildWorld(scenario: Scenario, seed: number): World {
       quality: normal(seed, `${id}/quality`) * 0.6,
       stuffer: draw(seed, `${id}/stuffer`) < scenario.stuffingShare,
       cheater: draw(seed, `${id}/cheater`) < scenario.cheatingShare,
+      bait: draw(seed, `${id}/bait`) < scenario.baitShare,
       joined: draw(seed, `${id}/new`) < 0.2 ? draw(seed, `${id}/joined`) * scenario.days * 24 : -Infinity,
     }
   })
@@ -177,6 +193,8 @@ export function buildWorld(scenario: Scenario, seed: number): World {
         quality: author.quality + normal(seed, `${key}/quality`) * 0.8,
         section: sectionOf(topic),
         tags: tagged.map((t) => `t${t}`),
+        // Some topics and some authors go for long posts: time alone would take that for taste.
+        length: 12 * Math.exp(normal(seed, `t${topic}/length`) * 0.3 + normal(seed, `${author.id}/length`) * 0.4 + normal(seed, `${key}/length`) * 0.5),
       })
     }
   }
@@ -202,7 +220,8 @@ export function buildWorld(scenario: Scenario, seed: number): World {
       if (draw(seed, `${id}/bond/${author.id}`) < (follows.has(author.id) ? 0.4 : 0.03)) bonds.set(author.id, 1)
     }
     const reactions = draw(seed, `${id}/silent`) < scenario.silentShare ? 0 : scenario.reactions
-    return { id, reactions, before, after, changesAt: (scenario.days / 2) * 24, follows, bonds }
+    const pace = Math.exp(normal(seed, `${id}/pace`) * 0.5)
+    return { id, reactions, before, after, changesAt: (scenario.days / 2) * 24, follows, bonds, pace }
   })
   return { scenario, seed, authors, viewers, posts }
 }
@@ -224,4 +243,15 @@ export function enjoyment(viewer: Viewer, post: WorldPost, now: number, mind: Sc
 export function annoyance(viewer: Viewer, post: WorldPost, now: number): number {
   const taste = (now >= viewer.changesAt ? viewer.after : viewer.before)[post.topic]
   return taste < -0.5 ? 0.25 : 0.01
+}
+
+/**
+ * Seconds that `viewer` spends on `post`, given how likely they are to enjoy it. A poor clue on purpose: it also depends on
+ * the length, on the person and on chance, some stay on what annoys them, and now and then the phone is left open.
+ */
+export function watchTime(scenario: Scenario, seed: number, viewer: Viewer, post: WorldPost, joy: number, anger: number, key: string): number {
+  if (draw(seed, `${key}/left-open`) < 0.03) return 60 + 540 * draw(seed, `${key}/left-open-for`)
+  const hooked = draw(seed, `${key}/hooked`) < Math.max(joy, anger > 0.1 ? 0.4 : 0)
+  const log = scenario.watch * (hooked ? 0.6 : -0.3) + (post.author.bait ? 0.8 : 0) + normal(seed, `${key}/time`) * 0.7
+  return Math.min(600, viewer.pace * Math.pow(post.length / 12, 0.8) * 6 * Math.exp(log))
 }

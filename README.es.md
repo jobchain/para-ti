@@ -18,6 +18,8 @@ completa está en inglés en [README.md](README.md).
   pesos (que sigue igual). Mide la **tasa** (reacciones entre veces mostrado) y la compara con lo habitual en ti:
   gusto por el tema × autor × relación × calidad × frescura. La sección ya no tapa al tema, «No me interesa» puede
   enseñar algo, los gustos viejos pierden peso, ningún factor gana solo y no reaccionar no baja a un autor de pago.
+  Desde 0.4.0 también aprende del **tiempo** que miras cada post (`looks`), si se lo pasas: menos que de un «me gusta»,
+  comparado con lo habitual en ti, y solo sobre los temas, nunca a favor del autor (el ciberanzuelo vive de retener).
   `npm run bench` compara las dos en una red simulada: la gente disfruta más lo que ve, a cambio de algo menos de
   variedad. Son personas inventadas: sirve para encontrar fallos, no para saber cuánto gustará a personas de verdad.
 - **Alrededor del ranker (0.2.0):** tres piezas puras y opcionales, fuera de `paraTiRankingStages`:

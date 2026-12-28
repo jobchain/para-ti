@@ -155,6 +155,11 @@ score = (taste × author) × relation × √quality × freshness^0.3
 - **Tastes change.** What you were shown and did loses half its weight every 45 days.
 - **"Not interested" teaches** if you pass the `rejections`: it counts as 5 more times shown without a reaction, or
   more if you rarely react, for the author and the topics (for the section, only if the post has no topics).
+- **Time also teaches, less than an answer** (since 0.4.0, if you pass the `looks`). Most people look and never react. A
+  post looked at for much longer than is usual *for that person* is worth up to 0.3 of a like, for its topics only: never
+  for its author, because holding the attention is easier than being liked and clickbait lives on it. The scale is
+  logarithmic and bounded, so a phone left open is one long look and no more; what was rejected does not count, however
+  long it was looked at; and a post shown without a look counts as an ordinary one.
 - **"Already seen" and "See less of @author"** lower the score as in the weighted sum. "See less" fades at the same pace,
   but here, meanwhile, it also lets what was learned lower an author you are subscribed to.
 - **Topic variety.** At most 4 posts of the same topic in any 10, unless the alternative scores less than 70 %
@@ -169,14 +174,15 @@ const query: ParaTiQuery = {
   followed,
   subscribed,
   // Facts: { postId, authorId, tags, at }, and `kind` in the interactions. `tags` as `tagsOf` returns them.
-  interests: learnInterests({ now, shown, interactions, rejections }),
+  interests: learnInterests({ now, shown, interactions, rejections, looks }), // `looks`: the same facts, with `seconds`
 }
 const definition = { sources, ...interestRankingStages(INTEREST_DEFAULTS) }
 ```
 
 `shown` is every time a post was put in front of the viewer: really seen if you know it, served if you do not. It must
 cover the same period as the other lists, or old reactions will look like a rate of 100 %. Leave out the viewer's own
-posts. This model does not read `authorInteractions` nor `tagProfile`, and `rejections` teach whenever you pass them,
+posts. `looks` may cover less than `shown` (you keep them for fewer days, or some apps do not measure them); give
+`expectedSeconds` if you know the length of the post, so that a long one is not taken for an interesting one. This model does not read `authorInteractions` nor `tagProfile`, and `rejections` teach whenever you pass them,
 whatever `signals` says.
 
 `npm run bench` compares both in a simulated network ([`bench/`](bench/README.md)): people enjoy more what they look at with the interest

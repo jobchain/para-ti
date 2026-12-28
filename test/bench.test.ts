@@ -31,4 +31,15 @@ describe('bench', () => {
     assert.ok(weighted * 1.05 < interest, `weighted ${weighted} × 1.05 < interest ${interest}`)
     assert.ok(interest < best, `interest ${interest} < perfect ${best}`)
   })
+
+  it('the time spent helps with people who almost never react', async () => {
+    let without = 0
+    let withTime = 0
+    for (const seed of [1, 2, 3, 4]) {
+      const quiet = { ...SMALL, reactions: 0.1 }
+      without += (await simulate(quiet, seed, rankerOf(api, { model: 'interest', rejections: true }))).enjoyment
+      withTime += (await simulate(quiet, seed, rankerOf(api, { model: 'interest', rejections: true, watch: true }))).enjoyment
+    }
+    assert.ok(withTime > without, `with time ${withTime} > without ${without}`)
+  })
 })

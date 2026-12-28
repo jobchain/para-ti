@@ -48,6 +48,14 @@ export const INTEREST = Object.freeze({
   evidence: 10,
   /** Reactions per time shown assumed for somebody without history. */
   usualRate: 0.15,
+  /**
+   * Points of the longest looks (a like is 1): time is a weaker sign than an answer, but there is one for every post, also
+   * from people who never answer. A look is worth half of them when it is `watchFrom` standard deviations longer than usual
+   * for that person; `watchSlope` is how sharply it goes from nothing to all of them.
+   */
+  watchPoints: 0.3,
+  watchFrom: 0.5,
+  watchSlope: 4,
   /** Half-life of what the viewer was shown and did. */
   halfLifeDays: 45,
   /** A "Not interested" counts as this many more times shown without a reaction, for somebody who reacts at `usualRate`. */

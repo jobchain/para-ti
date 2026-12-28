@@ -29,6 +29,14 @@ export interface ViewerInteraction extends ViewerFact {
   kind: InteractionKind
 }
 
+/** A post that was on the viewer's screen, and for how long. */
+export interface ViewerLook extends ViewerFact {
+  /** Seconds on screen: one entry per visit, with everything they spent on the post in it. */
+  seconds: number
+  /** Seconds it takes to read or watch it whole, if known, so that a long post is not taken for an interesting one. */
+  expectedSeconds?: number
+}
+
 /**
  * What the viewer was shown and how they reacted. Leave out their own posts: they say nothing about their tastes. The
  * lists must cover the same period: reactions whose "shown" is no longer kept look like a rate of 100 %. Without `shown`
@@ -41,11 +49,16 @@ export interface ViewerHistory {
   interactions: readonly ViewerInteraction[]
   /** "Not interested" answers. Leave empty to keep them from teaching anything beyond hiding their own post. */
   rejections?: readonly ViewerFact[]
+  /**
+   * Time spent on the posts shown. Leave it out to learn only from the answers. It may cover less than `shown`: a post
+   * without a look (not scrolled to, or shown by an app that does not measure it) counts as an ordinary look.
+   */
+  looks?: readonly ViewerLook[]
 }
 
 /** What was learned from a `ViewerHistory`. Opaque: build it with `learnInterests`, use it in `ParaTiQuery.interests`. */
 export interface ViewerInterests {
-  /** Reactions per time shown, over everything (the "usual"). */
+  /** Reactions (and points for long looks) per time shown, over everything (the "usual"). */
   readonly usualRate: number
   readonly tags: ReadonlyMap<string, Evidence>
   /** Per author, `shown` holds the reactions EXPECTED from the tags of what was shown. */
@@ -67,8 +80,9 @@ const DAY_MS = 24 * 3600_000
  * same reaction to the same post counts once, the latest (twenty comments in one conversation are one sign). A post
  * the viewer reacted to without being in `shown` (they found it in another place) counts as shown once. A rejection
  * counts as `INTEREST.rejectionShown` more times shown without a reaction (more if the viewer rarely reacts), for its
- * author and topics (its section, if it has no topics); it does not change the usual rate. The result does not depend on the order of
- * the input.
+ * author and topics (its section, if it has no topics); it does not change the usual rate. Long looks teach about topics,
+ * never about the author: holding the attention is easier than being liked, and clickbait lives on it. The result does not
+ * depend on the order of the input.
  */
 export function learnInterests(history: ViewerHistory): ViewerInterests {
   const weightOf = (at: Date) => Math.pow(2, -Math.max(0, (history.now.getTime() - at.getTime()) / DAY_MS) / INTEREST.halfLifeDays)
@@ -78,11 +92,13 @@ export function learnInterests(history: ViewerHistory): ViewerInterests {
   )
   const shown = inOrder(history.shown.filter(hasDate))
   const shownIds = new Set(shown.map((fact) => fact.postId))
+  const rejections = latestOnce(history.rejections ?? [], () => 'rejection')
+  const looks = inOrder((history.looks ?? []).filter((look) => hasDate(look) && Number.isFinite(look.seconds) && look.seconds > 0))
   const elsewhere = latestOnce(
-    interactions.filter((fact) => !shownIds.has(fact.postId)),
+    [...interactions, ...looks].filter((fact) => !shownIds.has(fact.postId)),
     () => 'shown',
   )
-  const looks = [...shown, ...elsewhere].map((fact) => ({ fact, weight: weightOf(fact.at) }))
+  const views = [...shown, ...elsewhere].map((fact) => ({ fact, weight: weightOf(fact.at) }))
 
   const tags = new Map<string, Tally>()
   const authors = new Map<string, Tally>()
@@ -94,27 +110,83 @@ export function learnInterests(history: ViewerHistory): ViewerInterests {
     tally(authors, fact.authorId).reactions += points
     for (const tag of new Set(fact.tags)) tally(tags, tag).reactions += points
   }
-  for (const { weight } of looks) times += weight
+  for (const { weight } of views) times += weight
+  const reactionRate = (reactions + INTEREST.usualRate * INTEREST.evidence) / (times + INTEREST.evidence)
+
+  const long = longLooks(looks, new Set(rejections.map((fact) => fact.postId)), weightOf)
+  if (long !== undefined) {
+    for (const { fact, weight } of views) {
+      const points = weight * INTEREST.watchPoints * (long.byPost.get(fact.postId) ?? long.usual)
+      reactions += points
+      for (const tag of new Set(fact.tags)) tally(tags, tag).reactions += points
+    }
+  }
   const usualRate = (reactions + INTEREST.usualRate * INTEREST.evidence) / (times + INTEREST.evidence)
 
   // A rejection is an answer, not silence: for somebody who rarely reacts it has to weigh as much more as silence weighs less.
-  const rejection = INTEREST.rejectionShown * scarcity(usualRate)
-  for (const fact of latestOnce(history.rejections ?? [], () => 'rejection')) {
+  const rejected = rejections.map((fact) => {
     // About the most specific thing: rejecting a post about golf says nothing against the whole section.
     const topics = fact.tags.filter((tag) => !isSection(tag))
-    looks.push({ fact: topics.length > 0 ? { ...fact, tags: topics } : fact, weight: weightOf(fact.at) * rejection })
-  }
-  for (const { fact, weight } of looks) {
+    return { fact: topics.length > 0 ? { ...fact, tags: topics } : fact, weight: weightOf(fact.at) }
+  })
+  const timesShown = (rate: number) => [...views, ...rejected.map(({ fact, weight }) => ({ fact, weight: weight * (INTEREST.rejectionShown * scarcity(rate)) }))]
+  for (const { fact, weight } of timesShown(usualRate)) {
     for (const tag of new Set(fact.tags)) tally(tags, tag).shown += weight
   }
 
   // Second pass, once the tags are known: what each author would be expected to get just for what they write about.
   const learned: ViewerInterests = { usualRate, tags, authors }
-  for (const { fact, weight } of looks) {
-    tally(authors, fact.authorId).shown += weight * usualRate * tasteRatio(fact.tags, learned)
+  for (const { fact, weight } of timesShown(reactionRate)) {
+    tally(authors, fact.authorId).shown += weight * reactionRate * tasteRatio(fact.tags, learned)
   }
   return learned
 }
+
+/**
+ * How long each post was looked at, from 0 to 1, against what is usual FOR THIS PERSON (a slow reader does not like
+ * everything) and for the length of the post, if known. On a logarithmic scale and bounded: a phone left open is one long
+ * look, no more. What was rejected is 0: people also stay on what annoys them.
+ */
+function longLooks(
+  looks: readonly ViewerLook[],
+  rejected: ReadonlySet<string>,
+  weightOf: (at: Date) => number,
+): { byPost: ReadonlyMap<string, number>; usual: number } | undefined {
+  // Also when all of them are so old that they weigh nothing.
+  if (!looks.some((look) => weightOf(look.at) > 0)) return undefined
+  const known = looks.flatMap(({ expectedSeconds }) => (hasLength(expectedSeconds) ? [Math.log(expectedSeconds)] : []))
+  // A post of unknown length is taken for an average one, or it would be compared on another scale.
+  const averageLength = known.length === 0 ? 0 : known.reduce((total, length) => total + length, 0) / known.length
+  const measured = looks.map((fact) => ({
+    postId: fact.postId,
+    weight: weightOf(fact.at),
+    time: Math.log(fact.seconds) - (hasLength(fact.expectedSeconds) ? Math.log(fact.expectedSeconds) : averageLength),
+  }))
+  const average = (valueOf: (look: (typeof measured)[number]) => number) => {
+    let sum = 0
+    let weights = 0
+    for (const look of measured) {
+      sum += look.weight * valueOf(look)
+      weights += look.weight
+    }
+    return { sum, weights, mean: sum / weights }
+  }
+  const usualTime = average((look) => look.time).mean
+  const squares = average((look) => (look.time - usualTime) ** 2)
+  // As if there were one more look at distance 1: two almost equal looks must not become "short" and "long".
+  const spread = Math.sqrt((squares.sum + 1) / (squares.weights + 1))
+  const shareOf = (look: (typeof measured)[number]) =>
+    rejected.has(look.postId) ? 0 : 1 / (1 + Math.exp(-INTEREST.watchSlope * ((look.time - usualTime) / spread - INTEREST.watchFrom)))
+
+  const totals = new Map<string, { sum: number; count: number }>()
+  for (const look of measured) {
+    const total = totals.get(look.postId) ?? { sum: 0, count: 0 }
+    totals.set(look.postId, { sum: total.sum + shareOf(look), count: total.count + 1 })
+  }
+  return { byPost: new Map([...totals].map(([postId, { sum, count }]) => [postId, sum / count])), usual: average(shareOf).mean }
+}
+
+const hasLength = (seconds: number | undefined): seconds is number => seconds !== undefined && Number.isFinite(seconds) && seconds > 0
 
 function tally(map: Map<string, Tally>, key: string): Tally {
   let value = map.get(key)
@@ -132,7 +204,8 @@ function compareFacts(a: ViewerFact, b: ViewerFact): number {
   return a.at.getTime() - b.at.getTime() || compareText(keyOf(a), keyOf(b))
 }
 
-const keyOf = (fact: ViewerFact & { kind?: string }) => JSON.stringify([fact.postId, fact.kind ?? '', fact.authorId, [...fact.tags].sort()])
+const keyOf = (fact: ViewerFact & { kind?: string; seconds?: number; expectedSeconds?: number }) =>
+  JSON.stringify([fact.postId, fact.kind ?? '', fact.authorId, [...fact.tags].sort(), fact.seconds ?? 0, fact.expectedSeconds ?? 0])
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 function inOrder<F extends ViewerFact>(facts: readonly F[]): F[] {

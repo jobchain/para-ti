@@ -11,6 +11,7 @@ import {
   type ViewerFact,
   type ViewerHistory,
   type ViewerInteraction,
+  type ViewerLook,
 } from '../src/para-ti/interest.js'
 import { anonymousQuery, type ParaTiCandidate, type ParaTiQuery, tagsOf } from '../src/para-ti/model.js'
 import { interestRankingStages, paraTiRankingStages } from '../src/para-ti/stages.js'
@@ -37,7 +38,14 @@ function history(...parts: Array<Partial<ViewerHistory>>): ViewerHistory {
     shown: parts.flatMap((part) => part.shown ?? []),
     interactions: parts.flatMap((part) => part.interactions ?? []),
     rejections: parts.flatMap((part) => part.rejections ?? []),
+    ...(parts.some((part) => part.looks !== undefined) && { looks: parts.flatMap((part) => part.looks ?? []) }),
   }
+}
+
+/** `count` posts shown about `topic` and looked at for `seconds` each. */
+function seenAndWatched(topic: string, count: number, seconds: number, extra: Partial<ViewerLook> = {}) {
+  const { shown } = seenAndLiked(topic, count, 0)
+  return { shown, looks: shown.map((fact): ViewerLook => ({ ...fact, seconds, ...extra })) }
 }
 
 function post(id: string, extra: Partial<ParaTiCandidate> = {}): ParaTiCandidate {
@@ -395,5 +403,82 @@ describe('the weighted sum does not change', () => {
       const result = await runPipeline({ sources: [{ name: 'memory', fetch: async () => loose }], ...stages }, query)
       assert.equal(result.selected.length, 2)
     }
+  })
+})
+
+describe('interest model: time spent', () => {
+  const tasteOf = (topic: string, learned: ReturnType<typeof learnInterests>) => tasteRatio(tagsOf([topic], [], 'news'), learned)
+
+  it('without looks, or with none that is valid, it learns exactly the same as before', () => {
+    const base = history(seenAndLiked('golf', 12, 4), seenAndLiked('chess', 9, 1), { rejections: seenAndLiked('chess', 2, 0).shown })
+    const before = learnInterests(base)
+    const [fact] = base.shown
+    const ancient = new Date(-8.64e15)
+    assert.deepStrictEqual(learnInterests({ ...base, looks: [] }), before)
+    const invalid = [Number.NaN, 0, -3, Number.POSITIVE_INFINITY].map((seconds) => ({ ...fact, seconds }))
+    assert.deepStrictEqual(learnInterests({ ...base, looks: [...invalid, { ...fact, seconds: 9, at: new Date(Number.NaN) }] }), before)
+    assert.deepStrictEqual(learnInterests({ ...base, looks: [{ ...fact, seconds: 9, at: ancient }] }), before)
+  })
+
+  it('learns the topics of somebody who never reacts', () => {
+    const learned = learnInterests(history(seenAndWatched('golf', 10, 40), seenAndWatched('chess', 10, 4)))
+    assert.ok(tasteOf('golf', learned) > 1.2, String(tasteOf('golf', learned)))
+    assert.ok(tasteOf('chess', learned) < 0.9, String(tasteOf('chess', learned)))
+  })
+
+  it('compares each person with themselves: a slow reader learns the same as a fast one', () => {
+    const at = (pace: number) => learnInterests(history(seenAndWatched('golf', 10, 40 * pace), seenAndWatched('chess', 10, 4 * pace)))
+    assertClose(tasteOf('golf', at(1)), tasteOf('golf', at(5)))
+  })
+
+  it('a long post is not an interesting one when its length is known; one of unknown length is taken for an average one', () => {
+    const long = seenAndWatched('golf', 10, 40, { expectedSeconds: 40 })
+    const short = seenAndWatched('chess', 10, 4, { expectedSeconds: 4 })
+    const learned = learnInterests(history(long, short))
+    assertClose(tasteOf('golf', learned), tasteOf('chess', learned))
+    const unknown = learnInterests(history(long, short, seenAndWatched('opera', 10, Math.sqrt(40 * 4))))
+    assertClose(tasteOf('opera', unknown), tasteOf('golf', unknown))
+  })
+
+  it('never says anything about the author', () => {
+    const mine = { authorId: 'bait' }
+    const watched = seenAndWatched('golf', 10, 60)
+    const parts = [
+      { shown: watched.shown.map((fact) => ({ ...fact, ...mine })), looks: watched.looks.map((look) => ({ ...look, ...mine })) },
+      seenAndWatched('chess', 10, 4),
+    ]
+    assert.ok(authorRatio('bait', learnInterests(history(...parts))) <= 1)
+  })
+
+  it('a like is worth more than the longest look', () => {
+    const liked = seenAndLiked('golf', 10, 5)
+    const learned = learnInterests(history(liked, seenAndWatched('chess', 5, 600), { shown: seenAndLiked('chess', 10, 0).shown.slice(5) }))
+    assert.ok(tasteOf('golf', learned) > tasteOf('chess', learned))
+  })
+
+  it('a phone left open is one long look, no more', () => {
+    const others = seenAndWatched('chess', 20, 5)
+    const with600 = learnInterests(history(others, seenAndWatched('golf', 1, 600)))
+    assert.ok(tasteOf('golf', with600) < 1.2, String(tasteOf('golf', with600)))
+  })
+
+  it('a post shown without a look counts as an ordinary look, not as a short one', () => {
+    const watched = [seenAndWatched('golf', 10, 40), seenAndWatched('chess', 10, 4)]
+    const learned = learnInterests(history(...watched, seenAndLiked('opera', 10, 0)))
+    assert.ok(tasteOf('opera', learned) > tasteOf('chess', learned))
+    assert.ok(tasteOf('opera', learned) < tasteOf('golf', learned))
+  })
+
+  it('staying on something and then rejecting it is not liking it', () => {
+    const parts = [seenAndWatched('golf', 4, 60), seenAndWatched('chess', 10, 4)]
+    const rejections = parts[0].shown
+    const learned = learnInterests({ ...history(...parts), rejections })
+    assert.ok(tasteOf('golf', learned) < tasteOf('chess', learned))
+  })
+
+  it('does not depend on the order of the looks', () => {
+    const { shown, looks } = seenAndWatched('golf', 6, 10)
+    const several = looks.flatMap((look, i) => [{ ...look, seconds: 3.7 + i }, { ...look, seconds: 11.3 * i + 0.1 }])
+    assert.deepStrictEqual(learnInterests({ ...history({ shown }), looks: several }), learnInterests({ ...history({ shown }), looks: [...several].reverse() }))
   })
 })

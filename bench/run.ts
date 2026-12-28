@@ -51,7 +51,7 @@ function paired(a: readonly number[], b: readonly number[]): { mean: number; mar
   return { mean: average, margin: t * Math.sqrt(variance / differences.length) }
 }
 
-const NAMES = ['newest', 'baseline', 'interest', 'interest+no', 'perfect'] as const
+const NAMES = ['newest', 'baseline', 'interest', 'interest+no', '+no+watch', 'perfect'] as const
 type Name = (typeof NAMES)[number]
 interface Job {
   scenario: string
@@ -68,6 +68,7 @@ async function work(): Promise<void> {
     baseline: rankerOf(await versionAt(baselineTag), { model: 'weighted' }),
     interest: rankerOf(current, { model: 'interest' }),
     'interest+no': rankerOf(current, { model: 'interest', rejections: true }),
+    '+no+watch': rankerOf(current, { model: 'interest', rejections: true, watch: true }),
     perfect: { oracle: perfect },
   }
   process.on('message', (job: Job) => {
@@ -104,8 +105,8 @@ function share(jobs: readonly Job[], processes: number): Promise<Map<string, Met
 }
 
 async function main(): Promise<void> {
-  const [from, to] = option('seeds', '301-320').split('-').map(Number)
-  if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) throw new Error('--seeds must look like 301-320')
+  const [from, to] = option('seeds', '401-420').split('-').map(Number)
+  if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) throw new Error('--seeds must look like 401-420')
   const processes = Number(option('jobs', '3'))
   if (!Number.isInteger(processes) || processes < 1) throw new Error('--jobs must be a positive integer')
   const only = option('scenario', '')
@@ -117,7 +118,7 @@ async function main(): Promise<void> {
   const jobs = scenarios.flatMap((scenario) => seeds.flatMap((seed) => NAMES.map((name): Job => ({ scenario: scenario.name, seed, name }))))
   const results = await share(jobs, processes)
 
-  console.log(`This version against ${baselineTag}, ${seeds.length} worlds per scenario (seeds ${from}-${to}). "+no" also learns from "Not interested".`)
+  console.log(`This version against ${baselineTag}, ${seeds.length} worlds per scenario (seeds ${from}-${to}). "+no" also learns from "Not interested"; "+watch", from the time spent on each post.`)
   for (const scenario of scenarios) {
     const column = (name: Name, metric: keyof Metrics) =>
       seeds.map((seed) => results.get(`${scenario.name}/${seed}/${name}`)?.[metric] ?? Number.NaN)
@@ -128,11 +129,14 @@ async function main(): Promise<void> {
       Object.fromEntries(
         NAMES.map((name) => {
           const gain = paired(column(name, 'enjoyment'), column('baseline', 'enjoyment'))
+          const added = paired(column(name, 'enjoyment'), column('interest+no', 'enjoyment'))
           return [
             name,
             {
               enjoyment: mean(column(name, 'enjoyment')).toFixed(4),
               'vs baseline %': name === 'baseline' ? '' : `${percent(gain.mean)} ± ${percent(gain.margin)}`,
+              // What the time adds to the same model without it.
+              'vs +no %': name === '+no+watch' ? `${percent(added.mean)} ± ${percent(added.margin)}` : '',
               'rejections/1000': mean(column(name, 'rejections')).toFixed(1),
               'topics top10': mean(column(name, 'topicsTop10')).toFixed(2),
               'authors top10': mean(column(name, 'authorsTop10')).toFixed(2),

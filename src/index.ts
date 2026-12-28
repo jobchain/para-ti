@@ -35,7 +35,7 @@ export { explain, tailReason } from './para-ti/reason.js'
 export { seeLessStrength } from './para-ti/scoring.js'
 export type { AuthorInteractions, Candidate, ScoreComponents, ViewerSignals } from './para-ti/scoring.js'
 export { learnInterests } from './para-ti/interest.js'
-export type { InteractionKind, ViewerFact, ViewerHistory, ViewerInteraction, ViewerInterests } from './para-ti/interest.js'
+export type { InteractionKind, ViewerFact, ViewerHistory, ViewerInteraction, ViewerInterests, ViewerLook } from './para-ti/interest.js'
 export { diversitySelector, interestRankingStages, interestScorer, notInterestedFilter, paraTiRankingStages, seenFilter, weightedScorer } from './para-ti/stages.js'
 export type { ParaTiRankingStages, ParaTiScored } from './para-ti/stages.js'
 

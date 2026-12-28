@@ -3,6 +3,18 @@
 All notable changes to this project are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Additive release: without `looks`, the interest model gives exactly the same scores as 0.3.0.
+
+### Added
+
+- The interest model can learn from the time spent on each post: `ViewerHistory.looks` and the `ViewerLook` type. It
+  helps most with people who look and hardly ever react. Each look is compared with what is usual for that person (and
+  with the length of the post, if known), is worth up to 0.3 of a like and only teaches about topics, never about the author.
+- `npm run bench` has a `+no+watch` ranker, watch time for its simulated people, and the scenarios `clickbait`,
+  `quiet-clickbait` and `useless-time`.
+
 ## [0.3.0] - 2026-12-27
 
 Additive release: the weighted sum does not change (its golden values and tests are the same).

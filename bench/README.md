@@ -21,6 +21,11 @@ To keep it honest:
   have no topic and another 15 % have a wrong one. The section is always the right one, for both.
 - **Both know the same facts.** Posts served (read or not), reactions and follows. Each model makes of them what it can:
   the weighted sum has no use for how often a topic was shown, and that is precisely the difference.
+- **Watch time is a poor clue, on purpose.** People look for about two and a half times longer at what they enjoy, but the
+  time also depends on the length of the post (some topics and authors go for long ones), on how slowly each person reads
+  and on plain chance; some stay on what annoys them, and 3 % of the time the phone is left open. These sizes are
+  invented. In `useless-time` it says nothing at all, and in `clickbait` 15 % of the authors hold the attention without
+  being enjoyed: there one sees what trusting it costs.
 - **Same luck for everybody.** Every random draw is a hash of the seed, the person and the post, so two rankers that show
   the same post to the same person get the same answer.
 - **People who do not think like the ranker.** In the `picky` scenario people decide with a different rule, so that a

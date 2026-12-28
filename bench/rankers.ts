@@ -38,6 +38,8 @@ export interface VersionOptions {
   model: 'weighted' | 'interest'
   /** Interest model only: also learn from past "Not interested" answers. */
   rejections?: boolean
+  /** Interest model only: also learn from the time spent on each post. */
+  watch?: boolean
 }
 
 export function rankerOf(api: AnyVersion, options: VersionOptions): Ranker {
@@ -82,6 +84,9 @@ export function rankerOf(api: AnyVersion, options: VersionOptions): Ranker {
             shown: request.shown.map(facts),
             interactions: request.history.map((item) => ({ kind: item.kind, ...facts(item) })),
             rejections: options.rejections === true ? request.rejected.map(facts) : [],
+            ...(options.watch === true && {
+              looks: request.looks.map((item) => ({ ...facts(item), seconds: item.seconds, expectedSeconds: item.post.length })),
+            }),
           }),
         }
       : plainCounts(request, api.tagsOf)

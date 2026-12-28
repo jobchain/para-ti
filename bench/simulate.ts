@@ -1,5 +1,5 @@
 /** Runs one ranker inside a simulated world, day by day: it ranks, people react, and their reactions are its next input. */
-import { annoyance, BOUGHT_LIKES, buildWorld, draw, enjoyment, type Scenario, type Viewer, type World, type WorldPost } from './world.js'
+import { annoyance, BOUGHT_LIKES, buildWorld, draw, enjoyment, type Scenario, type Viewer, type World, type WorldPost, watchTime } from './world.js'
 
 export interface HistoryItem {
   kind: 'like' | 'comment' | 'save'
@@ -23,6 +23,8 @@ export interface RankRequest {
   rejected: ReadonlyArray<{ post: WorldPost; at: number }>
   /** Every time a post was served to them, read or not (what a server knows; the same facts as `seen`), oldest first. */
   shown: ReadonlyArray<{ post: WorldPost; at: number }>
+  /** The posts that were really on screen, and for how long (what an app that sends signals knows). */
+  looks: ReadonlyArray<{ post: WorldPost; at: number; seconds: number }>
   seen: ReadonlyMap<string, number>
   counters: ReadonlyMap<string, Counters>
 }
@@ -42,7 +44,7 @@ export interface Metrics {
   authorsTop10: number
   /** Share of the posts looked at written by authors who joined during the run. */
   newAuthors: number
-  /** Share of the posts looked at written by authors who cheat (tag everything or buy likes). */
+  /** Share of the posts looked at written by authors who cheat (tag everything, buy likes or write clickbait). */
   cheaters: number
 }
 
@@ -55,7 +57,7 @@ export async function simulate(scenario: Scenario, seed: number, rank: Ranker | 
   const world: World = buildWorld(scenario, seed)
   const counters = new Map<string, Counters>(world.posts.map((post) => [post.id, { likes: post.author.cheater ? BOUGHT_LIKES : 0, comments: 0, saves: 0, views: post.author.cheater ? BOUGHT_LIKES : 0 }]))
   const state = new Map(
-    world.viewers.map((viewer) => [viewer.id, { history: [] as HistoryItem[], rejected: [] as Array<{ post: WorldPost; at: number }>, shown: [] as Array<{ post: WorldPost; at: number }>, seen: new Map<string, number>() }]),
+    world.viewers.map((viewer) => [viewer.id, { history: [] as HistoryItem[], rejected: [] as Array<{ post: WorldPost; at: number }>, shown: [] as Array<{ post: WorldPost; at: number }>, looks: [] as Array<{ post: WorldPost; at: number; seconds: number }>, seen: new Map<string, number>() }]),
   )
   const sums = { enjoyed: 0, looked: 0, rejected: 0, topics: 0, authors: 0, fresh: 0, cheats: 0, feeds: 0 }
 
@@ -73,7 +75,7 @@ export async function simulate(scenario: Scenario, seed: number, rank: Ranker | 
       const visible = { id: viewer.id, follows: viewer.follows }
       const ranked =
         typeof rank === 'function'
-          ? await rank({ viewer: visible, now, posts, history: mine.history, rejected: mine.rejected, shown: mine.shown, seen: mine.seen, counters })
+          ? await rank({ viewer: visible, now, posts, history: mine.history, rejected: mine.rejected, shown: mine.shown, looks: mine.looks, seen: mine.seen, counters })
           : rank.oracle(viewer, now, posts, mine.seen, scenario.mind)
       const page = ranked.slice(0, PAGE)
 
@@ -88,7 +90,7 @@ export async function simulate(scenario: Scenario, seed: number, rank: Ranker | 
           sums.rejected += attention * anger
           sums.looked += attention
           if (post.author.joined > 0) sums.fresh += attention
-          if (post.author.stuffer || post.author.cheater) sums.cheats += attention
+          if (post.author.stuffer || post.author.cheater || post.author.bait) sums.cheats += attention
         }
         const key = `${viewer.id}/${post.id}/${mine.seen.get(post.id) ?? 0}`
         mine.seen.set(post.id, (mine.seen.get(post.id) ?? 0) + 1)
@@ -98,6 +100,7 @@ export async function simulate(scenario: Scenario, seed: number, rank: Ranker | 
         count.views++
         mine.shown.push({ post, at: now })
         if (draw(seed, `${viewer.id}/${day}/reads`) < attention) {
+          mine.looks.push({ post, at: now, seconds: watchTime(scenario, seed, viewer, post, joy, anger, key) })
           if (draw(seed, `${key}/like`) < joy * 0.5 * viewer.reactions) {
             count.likes++
             mine.history.push({ kind: 'like', post, at: now })
