@@ -13,8 +13,9 @@ completa está en inglés en [README.md](README.md).
 - **Privacidad:** los eventos se quedan en los servidores de quien lo usa; la librería no tiene código de red ni
   telemetría y no envía datos a ningún sitio. Lo que se le pasa sigue siendo **dato personal**, y el tiempo que alguien
   mira cada post dice mucho de esa persona: quien lo recoja necesita una base legal, informar con claridad, guardar lo
-  mínimo y con un plazo, borrarlo con la cuenta, dejar apagarlo (basta con no pasar `looks`) y no llevarlo a los logs.
-  Con temas delicados (salud, religión, política, sexualidad) o menores, mejor no pasarlo.
+  mínimo y con un plazo, borrarlo con la cuenta, dejar apagarlo (basta con no pasar `looks`), no usarlo para otra cosa y no
+  llevarlo a los logs. Con temas delicados (salud, religión, política, sexualidad) o menores, mejor no pasarlo. Esto no
+  es asesoramiento legal.
 - **Uso:** Node.js 24 o posterior (la CI prueba 24 y 26). `npm install github:jobchain/para-ti` (o desde una copia local); para desarrollar,
   `npm ci && npm test && npm run build`; ejemplo ejecutable con `npm run example`.
 - **Modelo de interés (0.3.0):** otra forma de puntuar, `interestRankingStages`, que se elige en vez de la suma con

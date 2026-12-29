@@ -21,7 +21,8 @@ To keep it honest:
   have no topic and another 15 % have a wrong one. The section is always the right one, for both.
 - **The baseline, `interest` and `interest+no` know the same facts.** Posts served (read or not), reactions, "Not
   interested" and follows. Each model makes of them what it can: the weighted sum has no use for how often a topic was
-  shown, and that is precisely the difference.
+  shown, and that is precisely the difference. The weighted sum can also use qualified views, a coarser sign of time
+  spent, and here it does not get them: "Enjoyment" compares it with a model that knows the time.
 - **`+no+watch` knows more**: which posts were really on screen, for how many seconds and, except in `quiet-no-lengths`,
   the exact length of every post. A real service rarely knows all that. Its advantage is that of having more data, not
   only that of a better formula.
@@ -61,7 +62,7 @@ To keep it honest:
 
 Seeds 501–520, learning also from "Not interested" and from watch time. "Of which, watch time" is the paired difference
 with the same model without it. With three figures, the middle one is the model without watch time. An interval that
-touches zero means that the bench cannot tell whether there is a difference:
+touches zero means that the bench cannot tell whether there is a difference. Only the enjoyment has its interval here:
 
 | Scenario             |     Enjoyment | Of which, watch time |    Rejections/1000 | Topics top 10 | Authors top 10 |   New authors |             Cheaters |
 | -------------------- | ------------: | -------------------: | -----------------: | ------------: | -------------: | ------------: | -------------------: |
@@ -85,18 +86,21 @@ touches zero means that the bench cannot tell whether there is a difference:
 
 What the table says, good and bad:
 
-- **Watch time helps where reactions are few**: from 6 to 8 points in `quiet`, `silent`, `quiet-clickbait` and
-  `quiet-no-lengths`. With people who react normally it adds 3 points at most, and in `one-section` and
+- **Watch time helps where reactions are few**: from 6 to 8 % in `quiet`, `silent`, `quiet-clickbait` and
+  `quiet-no-lengths`. With people who react normally it adds 3 % at most, and in `one-section` and
   `changing-tastes` the interval touches zero.
 - **The gain comes from what the time says.** In `useless-time` and `quiet-useless-time`, where it says nothing, the
   interval includes zero: we see no gain there, and no harm either.
 - **How long you keep it matters.** In `quiet-3-days` the time adds half as much as in `quiet`, where it is kept for the
   whole run.
 - **Knowing the length of the posts helps, but is not essential**: without it (`quiet-no-lengths`) most of the gain stays.
-- **It gives cheaters a little more room.** Compared with the model without watch time they are seen more in the four
-  scenarios that have them. In `quiet-clickbait`, where authors hold the attention without being enjoyed, and in
-  `bought-likes` they end up above the weighted sum too. People enjoy the feed more even so, but it is a real cost.
+- **It gives cheaters a little more room.** Compared with the model without watch time they are seen more in three of
+  the four scenarios that have them; in `clickbait` the difference is within the noise (0.5 ± 0.5 points). In
+  `quiet-clickbait`, where authors hold the attention without being enjoyed, and in `bought-likes` they end up above the
+  weighted sum too. People enjoy the feed more even so, but it is a real cost.
 - **In `silent` it undoes part of what "Not interested" had saved** in rejections (16.0 → 16.9 per 1000), although they
   stay below the weighted sum. In the rest it hardly moves them.
-- **The price of the interest model is variety**: up to one topic and about one author fewer among the first ten.
+- **The price of the interest model is variety**: up to one topic and about one author fewer among the first ten. In
+  `silent` almost half of the topics lost are due to the watch time (6.91 → 6.53), which also shows fewer new authors there
+  (14.1 → 13.2 %); in the other scenarios it leaves the same topics or gives some back (5.25 → 5.57 in `general`).
 - **It does not fix bought likes**: those have to be caught before the counters reach the ranker.

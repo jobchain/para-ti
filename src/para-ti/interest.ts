@@ -416,7 +416,8 @@ export function explainInterest(
 
 /**
  * The tag that explains the taste for the post: the topic or genre with the best rate, if there is any sign in its favour
- * (a reaction or, with `looks`, the time spent: it may be only the time) and it does better than the section; otherwise the section, if it does better than usual.
+ * (a reaction or, with `looks`, the time spent: it may be only the time) and it does better than the section; otherwise the
+ * section, if it does better than usual.
  */
 function favouriteTag(candidate: ParaTiCandidate, interests: ViewerInterests | undefined): FeedReason | null {
   if (interests === undefined) return null
