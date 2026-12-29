@@ -455,6 +455,40 @@ describe('interest model: time spent', () => {
     }
   })
 
+  it('looks at posts that were not shown (in the profile of an author) do not lower that author, nor raise the others', () => {
+    const base = history(seenAndLiked('golf', 10, 4, { authorId: 'ana' }), seenAndLiked('chess', 60, 6, { authorId: 'ben' }))
+    const before = learnInterests(base)
+    const inProfile = seenAndWatched('golf-profile', 30, 60, { authorId: 'ana' }).looks
+    const looks = [...base.shown.map((fact): ViewerLook => ({ ...fact, seconds: 5 })), ...inProfile]
+    const learned = learnInterests({ ...base, looks })
+    assert.deepStrictEqual(learned.authors, before.authors)
+    assert.equal(learned.reactionRate, before.reactionRate)
+    assert.equal(learned.tags.get('golf-profile'), undefined)
+    // Neither does looking again, later, at something they liked without being shown.
+    const [found] = seenAndLiked('jazz', 1, 1, { authorId: 'ana', at: hoursAgo(60 * 24) }).interactions
+    const withLike = { ...base, interactions: [...base.interactions, found] }
+    const lookedAgain = learnInterests({ ...withLike, looks: [...looks, { ...found, at: hoursAgo(1), seconds: 60 }] })
+    assert.deepStrictEqual(lookedAgain.authors, learnInterests(withLike).authors)
+  })
+
+  it('an impossible length is taken for an unknown one', () => {
+    const learnedWith = (extra: Partial<ViewerLook>) => {
+      const parts = [seenAndWatched('golf', 10, 40, { expectedSeconds: 20 }), seenAndWatched('chess', 10, 4, { expectedSeconds: 5 })]
+      return learnInterests(history(...parts, seenAndWatched('opera', 10, 15, extra)))
+    }
+    const unknown = learnedWith({})
+    for (const expectedSeconds of [0, -5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      assert.deepStrictEqual(learnedWith({ expectedSeconds }).tags, unknown.tags, String(expectedSeconds))
+    }
+  })
+
+  it('what a look is worth is fixed: these numbers only change on purpose', () => {
+    const looked = [2, 4, 7, 12, 30, 90].map((seconds, i) => seenAndWatched(`t${i}`, 8, seconds, { expectedSeconds: 8 }))
+    const learned = learnInterests(history(...looked, seenAndLiked('golf', 40, 1), { rejections: seenAndLiked('golf', 3, 0).shown }))
+    const tastes = Object.fromEntries(['t0', 't1', 't2', 't3', 't4', 't5', 'golf'].map((topic) => [topic, Number(tasteOf(topic, learned).toFixed(6))]))
+    assert.deepStrictEqual(tastes, { t0: 0.627207, t1: 0.631363, t2: 0.653683, t3: 0.758133, t4: 1.297449, t5: 1.495863, golf: 0.713101 })
+  })
+
   it('a look counts once, however many times the post is shown: a like is still worth more', () => {
     for (const times of [1, 3, 10]) {
       const liked = seenAndLiked('jazz', 3, 3)
@@ -537,7 +571,7 @@ describe('interest model: time spent', () => {
 
   it('does not depend on the order of the looks', () => {
     const { shown, looks } = seenAndWatched('golf', 6, 10)
-    const several = looks.flatMap((look, i) => [{ ...look, seconds: 3.7 + i }, { ...look, seconds: 11.3 * i + 0.1 }])
+    const several = looks.flatMap((look, i) => [0.1, 3.7, 11.3, 48.9, 260.3].map((seconds) => ({ ...look, seconds: seconds * (i + 1.1) })))
     assert.deepStrictEqual(learnInterests({ ...history({ shown }), looks: several }), learnInterests({ ...history({ shown }), looks: [...several].reverse() }))
   })
 })

@@ -14,7 +14,7 @@ Additive release: without `looks`, the interest model gives exactly the same sco
   with the length of the post, if known), is worth up to 0.3 of a like and only teaches about topics: the `author` factor
   is the same with and without it.
 - `ViewerInterests.reactionRate`: the usual rate without the time spent. Only matters to whoever builds that object by
-  hand instead of with `learnInterests`, which was never supported.
+  hand instead of with `learnInterests`, which was never supported, or keeps one made by another version: make it again.
 - README: what collecting the time spent asks of whoever does it (privacy, and how to measure it without being cheated).
 - `npm run bench` has a `+no+watch` ranker, watch time for its simulated people, and the scenarios `clickbait`,
   `useless-time`, `quiet-clickbait`, `quiet-useless-time`, `quiet-no-lengths` and `quiet-3-days`.

@@ -60,12 +60,17 @@ export interface ViewerHistory {
   rejections?: readonly ViewerFact[]
   /**
    * Time spent on the posts shown. Leave it out to learn only from the answers. It may cover less than `shown`: a time
-   * shown without a look (not scrolled to, or in an app that does not measure it) counts as an ordinary look.
+   * shown without a look (not scrolled to, or in an app that does not measure it) counts as an ordinary look. A look at a
+   * post that is not in `shown` (in its author's profile, for example) and got no reaction only helps to know what is usual
+   * for this person.
    */
   looks?: readonly ViewerLook[]
 }
 
-/** What was learned from a `ViewerHistory`. Opaque: build it with `learnInterests`, use it in `ParaTiQuery.interests`. */
+/**
+ * What was learned from a `ViewerHistory`. Opaque: build it with `learnInterests`, use it in `ParaTiQuery.interests`. Do not
+ * keep it from one version of the package to the next: its fields can change.
+ */
 export interface ViewerInterests {
   /** Reactions (and points for long looks) per time shown, over everything (the "usual"). */
   readonly usualRate: number
@@ -106,7 +111,7 @@ export function learnInterests(history: ViewerHistory): ViewerInterests {
   const rejections = latestOnce(history.rejections ?? [], () => 'rejection')
   const looks = inOrder((history.looks ?? []).filter((look) => hasDate(look) && Number.isFinite(look.seconds) && look.seconds > 0))
   const elsewhere = latestOnce(
-    [...interactions, ...looks].filter((fact) => !shownIds.has(fact.postId)),
+    interactions.filter((fact) => !shownIds.has(fact.postId)),
     () => 'shown',
   )
   const views = [...shown, ...elsewhere].map((fact) => ({ fact, weight: weightOf(fact.at) }))
@@ -171,7 +176,8 @@ export function learnInterests(history: ViewerHistory): ViewerInterests {
  *
  * As a like, a look counts once and with its own age, however many times the post is shown afterwards, and no more looks
  * count than times it was shown. The times without a look count as an ordinary one. What was rejected gets nothing: people
- * also stay on what annoys them. With few looks (or only old ones) all of it counts less: what is usual is not known yet.
+ * also stay on what annoys them (it does tell how long they usually look). With few looks (or only old ones) all of it counts
+ * less: what is usual is not known yet.
  */
 function pointsForTime(
   views: ReadonlyArray<{ fact: ViewerFact; weight: number }>,

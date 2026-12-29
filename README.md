@@ -160,9 +160,10 @@ score = (taste × author) × relation × √quality × freshness^0.3
   post looked at for much longer than is usual *for that person* is worth up to 0.3 of a like, for its topics only. The
   `author` factor is the same with and without it, because holding the attention is easier than being liked and clickbait
   lives on it. The scale is logarithmic and bounded, so a phone left open is one long look and no more. Like a reaction, a
-  look counts once, however many times the post is shown again, and fades with its own age. What was rejected does not
-  count, however long it was looked at, and a time shown without a look counts as an ordinary one. With few looks all of
-  this weighs less. The reason `topic` can come from the time alone.
+  look counts once, however many times the post is shown again, and fades with its own age. What was rejected gets
+  nothing, however long it was looked at, and a time shown without a look counts as an ordinary one. A look at a rejected
+  post, or at one that is not in `shown` and got no reaction, only helps to know how long that person usually looks. With
+  few looks all of this weighs less. The reason `topic` can come from the time alone.
 - **"Already seen" and "See less of @author"** lower the score as in the weighted sum. "See less" fades at the same pace,
   but here, meanwhile, it also lets what was learned lower an author you are subscribed to.
 - **Topic variety.** At most 4 posts of the same topic in any 10, unless the alternative scores less than 70 %
