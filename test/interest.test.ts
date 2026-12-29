@@ -421,7 +421,7 @@ describe('interest model: time spent', () => {
   })
 
   it('learns the topics of somebody who never reacts', () => {
-    const learned = learnInterests(history(seenAndWatched('golf', 10, 40), seenAndWatched('chess', 10, 4)))
+    const learned = learnInterests(history(seenAndWatched('golf', 20, 40), seenAndWatched('chess', 20, 4)))
     assert.ok(tasteOf('golf', learned) > 1.2, String(tasteOf('golf', learned)))
     assert.ok(tasteOf('chess', learned) < 0.9, String(tasteOf('chess', learned)))
   })
@@ -440,14 +440,65 @@ describe('interest model: time spent', () => {
     assertClose(tasteOf('opera', unknown), tasteOf('golf', unknown))
   })
 
-  it('never says anything about the author', () => {
-    const mine = { authorId: 'bait' }
-    const watched = seenAndWatched('golf', 10, 60)
-    const parts = [
-      { shown: watched.shown.map((fact) => ({ ...fact, ...mine })), looks: watched.looks.map((look) => ({ ...look, ...mine })) },
-      seenAndWatched('chess', 10, 4),
-    ]
-    assert.ok(authorRatio('bait', learnInterests(history(...parts))) <= 1)
+  it('leaves the authors exactly as they were, also those of topics looked at for more or less time', () => {
+    const by = (author: string, part: Partial<ViewerHistory>) => {
+      const mine = <F extends ViewerFact>(facts: readonly F[] | undefined) => (facts ?? []).map((fact) => ({ ...fact, authorId: author }))
+      return { shown: mine(part.shown), interactions: mine(part.interactions) }
+    }
+    const base = history(by('golfer', seenAndLiked('golf', 40, 12)), by('player', seenAndLiked('chess', 90, 3)), { rejections: seenAndLiked('chess', 3, 0).shown })
+    const before = learnInterests(base)
+    for (const [golf, chess] of [[5, 5], [1, 20], [20, 1]]) {
+      const looks = base.shown.map((fact): ViewerLook => ({ ...fact, seconds: fact.tags.includes('golf') ? golf : chess }))
+      const learned = learnInterests({ ...base, looks })
+      assert.deepStrictEqual(learned.authors, before.authors)
+      for (const author of ['golfer', 'player', 'unknown']) assert.equal(authorRatio(author, learned), authorRatio(author, before))
+    }
+  })
+
+  it('a look counts once, however many times the post is shown: a like is still worth more', () => {
+    for (const times of [1, 3, 10]) {
+      const liked = seenAndLiked('jazz', 3, 3)
+      const watched = seenAndWatched('golf', 3, 600)
+      const plain = seenAndWatched('chess', 30, 5)
+      const again = (facts: readonly ViewerFact[]) => Array.from({ length: times }, () => facts).flat()
+      const looks = [...watched.looks, ...plain.looks, ...liked.shown.map((fact) => ({ ...fact, seconds: 5 }))]
+      const learned = learnInterests({
+        ...history(liked, { shown: plain.shown }),
+        shown: [...again(liked.shown), ...again(watched.shown), ...plain.shown],
+        looks,
+      })
+      assert.ok(tasteOf('jazz', learned) > tasteOf('golf', learned), `${times} times: ${tasteOf('jazz', learned)} > ${tasteOf('golf', learned)}`)
+    }
+  })
+
+  it('an old look does not come back to life when the post is shown again', () => {
+    const others = seenAndWatched('chess', 30, 5)
+    const old = seenAndWatched('golf', 5, 600)
+    const long = hoursAgo(180 * 24)
+    const before = old.shown.map((fact) => ({ ...fact, at: long }))
+    const learnedWith = (looks: readonly ViewerLook[]) => learnInterests({ ...history(others), shown: [...others.shown, ...before, ...old.shown], looks: [...others.looks, ...looks] })
+    const recent = tasteOf('golf', learnedWith(old.looks))
+    const ancient = tasteOf('golf', learnedWith(old.looks.map((look) => ({ ...look, at: long }))))
+    const never = tasteOf('golf', learnedWith([]))
+    assert.ok(ancient - never < 0.2 * (recent - never), `${never} ≈ ${ancient} < ${recent}`)
+  })
+
+  it('more looks than times shown do not count more than one look each time', () => {
+    const others = seenAndWatched('chess', 20, 5)
+    const once = seenAndWatched('golf', 5, 60)
+    const learned = learnInterests({ ...history(others, once), looks: [...others.looks, ...Array.from({ length: 50 }, () => once.looks).flat()] })
+    const points = (learned.tags.get('golf')?.reactions ?? 0) / (learned.tags.get('golf')?.shown ?? 1)
+    assert.ok(points <= INTEREST.watchPoints, String(points))
+  })
+
+  it('few looks, or only old ones, change little, and none change nothing: no jump', () => {
+    const base = history(seenAndLiked('golf', 60, 1), seenAndLiked('chess', 60, 0))
+    const [fact] = base.shown
+    const before = tasteOf('golf', learnInterests(base))
+    const change = (looks: readonly ViewerLook[]) => Math.abs(tasteOf('golf', learnInterests({ ...base, looks })) - before)
+    const all = change(base.shown.map((item) => ({ ...item, seconds: 5 })))
+    assert.ok(change([{ ...fact, seconds: 5 }]) < all)
+    assert.ok(change([{ ...fact, seconds: 5, at: hoursAgo(3650 * 24) }]) < 1e-9)
   })
 
   it('a like is worth more than the longest look', () => {
@@ -474,6 +525,14 @@ describe('interest model: time spent', () => {
     const rejections = parts[0].shown
     const learned = learnInterests({ ...history(...parts), rejections })
     assert.ok(tasteOf('golf', learned) < tasteOf('chess', learned))
+  })
+
+  it('what was rejected gets nothing, with or without a look', () => {
+    const golf = seenAndLiked('golf', 4, 0)
+    const chess = seenAndWatched('chess', 10, 4)
+    const tasteWith = (looks: readonly ViewerLook[]) => learnInterests({ ...history(golf, chess, { rejections: golf.shown }), looks: [...chess.looks, ...looks] }).tags.get('golf')?.reactions
+    assert.equal(tasteWith([]), 0)
+    assert.equal(tasteWith(golf.shown.map((fact) => ({ ...fact, seconds: 60 }))), 0)
   })
 
   it('does not depend on the order of the looks', () => {

@@ -28,10 +28,14 @@ export interface Scenario {
   stuffingShare: number
   /** Share of authors whose every post gets `BOUGHT_LIKES` fake views and likes as soon as it is published. */
   cheatingShare: number
-  /** Share of authors whose posts hold the attention whether or not people enjoy them (clickbait). */
+  /** Share of authors whose posts hold the attention although they are worse than the rest (clickbait). */
   baitShare: number
   /** How much longer people look at what they enjoy (1 = about 2.5 times; 0 = the time says nothing). */
   watch: number
+  /** Whether the ranker knows how long each post takes to read or watch. */
+  knownLengths: boolean
+  /** Days that the time spent is kept: older looks are deleted before the ranker sees them. */
+  keepLooksDays: number
   /** Likes, comments and saves per post enjoyed, against the general scenario; "Not interested" does not change (1 = about 16 reactions per 100 posts looked at). */
   reactions: number
   /** Share of people who look and never react. */
@@ -64,6 +68,8 @@ const BASE: Scenario = {
   cheatingShare: 0,
   baitShare: 0,
   watch: 1,
+  knownLengths: true,
+  keepLooksDays: Infinity,
   reactions: 1,
   silentShare: 0,
   fatigue: 0.9,
@@ -80,9 +86,12 @@ export const SCENARIOS: readonly Scenario[] = [
   { ...BASE, name: 'bought-likes', description: '10 % of authors buy likes', cheatingShare: 0.1 },
   { ...BASE, name: 'quiet', description: 'people react ten times less', reactions: 0.1 },
   { ...BASE, name: 'silent', description: 'people react ten times less and half of them never', reactions: 0.1, silentShare: 0.5 },
-  { ...BASE, name: 'clickbait', description: '15 % of authors hold the attention without being enjoyed', baitShare: 0.15 },
+  { ...BASE, name: 'clickbait', description: '15 % of authors write worse posts that hold the attention', baitShare: 0.15 },
   { ...BASE, name: 'useless-time', description: 'watch time says nothing about enjoyment', watch: 0 },
   { ...BASE, name: 'quiet-clickbait', description: 'quiet people and 15 % of clickbait', reactions: 0.1, baitShare: 0.15 },
+  { ...BASE, name: 'quiet-useless-time', description: 'quiet people and a time that says nothing about enjoyment', reactions: 0.1, watch: 0 },
+  { ...BASE, name: 'quiet-no-lengths', description: 'quiet people, and nobody knows how long the posts are', reactions: 0.1, knownLengths: false },
+  { ...BASE, name: 'quiet-3-days', description: 'quiet people, and the time spent is kept for three days', reactions: 0.1, keepLooksDays: 3 },
   { ...BASE, name: 'picky', description: 'people who decide in another way', mind: 'picky' },
   { ...BASE, name: 'no-fatigue', description: 'people never tire of a topic', fatigue: 1 },
 ]
@@ -93,7 +102,7 @@ export interface Author {
   quality: number
   stuffer: boolean
   cheater: boolean
-  /** Clickbait: people stay longer on their posts, enjoyed or not. */
+  /** Clickbait: people stay longer on their posts, although they enjoy them less. */
   bait: boolean
   /** Hours since the start at which they joined (new authors join during the run). */
   joined: number
@@ -190,7 +199,7 @@ export function buildWorld(scenario: Scenario, seed: number): World {
         author,
         at,
         topic,
-        quality: author.quality + normal(seed, `${key}/quality`) * 0.8,
+        quality: author.quality + normal(seed, `${key}/quality`) * 0.8 - (author.bait ? 0.8 : 0),
         section: sectionOf(topic),
         tags: tagged.map((t) => `t${t}`),
         // Some topics and some authors go for long posts: time alone would take that for taste.

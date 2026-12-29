@@ -11,7 +11,10 @@ completa está en inglés en [README.md](README.md).
 - **Qué no incluye:** almacenamiento, recogida de eventos ni bloqueos o silenciados (los autores bloqueados se
   excluyen en tus fuentes o con un `Filter` propio).
 - **Privacidad:** los eventos se quedan en los servidores de quien lo usa; la librería no tiene código de red ni
-  telemetría y no envía datos a ningún sitio.
+  telemetría y no envía datos a ningún sitio. Lo que se le pasa sigue siendo **dato personal**, y el tiempo que alguien
+  mira cada post dice mucho de esa persona: quien lo recoja necesita una base legal, informar con claridad, guardar lo
+  mínimo y con un plazo, borrarlo con la cuenta, dejar apagarlo (basta con no pasar `looks`) y no llevarlo a los logs.
+  Con temas delicados (salud, religión, política, sexualidad) o menores, mejor no pasarlo.
 - **Uso:** Node.js 24 o posterior (la CI prueba 24 y 26). `npm install github:jobchain/para-ti` (o desde una copia local); para desarrollar,
   `npm ci && npm test && npm run build`; ejemplo ejecutable con `npm run example`.
 - **Modelo de interés (0.3.0):** otra forma de puntuar, `interestRankingStages`, que se elige en vez de la suma con
@@ -19,7 +22,8 @@ completa está en inglés en [README.md](README.md).
   gusto por el tema × autor × relación × calidad × frescura. La sección ya no tapa al tema, «No me interesa» puede
   enseñar algo, los gustos viejos pierden peso, ningún factor gana solo y no reaccionar no baja a un autor de pago.
   Desde 0.4.0 también aprende del **tiempo** que miras cada post (`looks`), si se lo pasas: menos que de un «me gusta»,
-  comparado con lo habitual en ti, y solo sobre los temas, nunca a favor del autor (el ciberanzuelo vive de retener).
+  comparado con lo habitual en ti, y solo sobre los temas. La nota del autor es la misma con tiempo que sin él (el
+  ciberanzuelo vive de retener). Cada mirada cuenta una vez y pierde peso con su propia fecha.
   `npm run bench` compara las dos en una red simulada: la gente disfruta más lo que ve, a cambio de algo menos de
   variedad. Son personas inventadas: sirve para encontrar fallos, no para saber cuánto gustará a personas de verdad.
 - **Alrededor del ranker (0.2.0):** tres piezas puras y opcionales, fuera de `paraTiRankingStages`:

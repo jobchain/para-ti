@@ -105,8 +105,8 @@ function share(jobs: readonly Job[], processes: number): Promise<Map<string, Met
 }
 
 async function main(): Promise<void> {
-  const [from, to] = option('seeds', '401-420').split('-').map(Number)
-  if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) throw new Error('--seeds must look like 401-420')
+  const [from, to] = option('seeds', '501-520').split('-').map(Number)
+  if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) throw new Error('--seeds must look like 501-520')
   const processes = Number(option('jobs', '3'))
   if (!Number.isInteger(processes) || processes < 1) throw new Error('--jobs must be a positive integer')
   const only = option('scenario', '')
@@ -123,7 +123,8 @@ async function main(): Promise<void> {
     const column = (name: Name, metric: keyof Metrics) =>
       seeds.map((seed) => results.get(`${scenario.name}/${seed}/${name}`)?.[metric] ?? Number.NaN)
     const base = mean(column('baseline', 'enjoyment'))
-    const percent = (value: number) => ((100 * value) / base).toFixed(1)
+    const withoutTime = mean(column('interest+no', 'enjoyment'))
+    const percent = (value: number, of = base) => ((100 * value) / of).toFixed(1)
     console.log(`\n${scenario.name}: ${scenario.description}`)
     console.table(
       Object.fromEntries(
@@ -136,7 +137,7 @@ async function main(): Promise<void> {
               enjoyment: mean(column(name, 'enjoyment')).toFixed(4),
               'vs baseline %': name === 'baseline' ? '' : `${percent(gain.mean)} ± ${percent(gain.margin)}`,
               // What the time adds to the same model without it.
-              'vs +no %': name === '+no+watch' ? `${percent(added.mean)} ± ${percent(added.margin)}` : '',
+              'vs +no %': name === '+no+watch' ? `${percent(added.mean, withoutTime)} ± ${percent(added.margin, withoutTime)}` : '',
               'rejections/1000': mean(column(name, 'rejections')).toFixed(1),
               'topics top10': mean(column(name, 'topicsTop10')).toFixed(2),
               'authors top10': mean(column(name, 'authorsTop10')).toFixed(2),

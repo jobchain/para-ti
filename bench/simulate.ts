@@ -24,7 +24,7 @@ export interface RankRequest {
   /** Every time a post was served to them, read or not (what a server knows; the same facts as `seen`), oldest first. */
   shown: ReadonlyArray<{ post: WorldPost; at: number }>
   /** The posts that were really on screen, and for how long (what an app that sends signals knows). */
-  looks: ReadonlyArray<{ post: WorldPost; at: number; seconds: number }>
+  looks: ReadonlyArray<{ post: WorldPost; at: number; seconds: number; expectedSeconds?: number }>
   seen: ReadonlyMap<string, number>
   counters: ReadonlyMap<string, Counters>
 }
@@ -57,7 +57,7 @@ export async function simulate(scenario: Scenario, seed: number, rank: Ranker | 
   const world: World = buildWorld(scenario, seed)
   const counters = new Map<string, Counters>(world.posts.map((post) => [post.id, { likes: post.author.cheater ? BOUGHT_LIKES : 0, comments: 0, saves: 0, views: post.author.cheater ? BOUGHT_LIKES : 0 }]))
   const state = new Map(
-    world.viewers.map((viewer) => [viewer.id, { history: [] as HistoryItem[], rejected: [] as Array<{ post: WorldPost; at: number }>, shown: [] as Array<{ post: WorldPost; at: number }>, looks: [] as Array<{ post: WorldPost; at: number; seconds: number }>, seen: new Map<string, number>() }]),
+    world.viewers.map((viewer) => [viewer.id, { history: [] as HistoryItem[], rejected: [] as Array<{ post: WorldPost; at: number }>, shown: [] as Array<{ post: WorldPost; at: number }>, looks: [] as Array<{ post: WorldPost; at: number; seconds: number; expectedSeconds?: number }>, seen: new Map<string, number>() }]),
   )
   const sums = { enjoyed: 0, looked: 0, rejected: 0, topics: 0, authors: 0, fresh: 0, cheats: 0, feeds: 0 }
 
@@ -72,10 +72,11 @@ export async function simulate(scenario: Scenario, seed: number, rank: Ranker | 
       const posts = world.posts.filter(
         (post) => post.at <= now && now - post.at < WINDOW_HOURS && (scenario.singleSection !== true || post.section === 's0'),
       )
+      const looks = mine.looks.filter((look) => now - look.at <= scenario.keepLooksDays * 24)
       const visible = { id: viewer.id, follows: viewer.follows }
       const ranked =
         typeof rank === 'function'
-          ? await rank({ viewer: visible, now, posts, history: mine.history, rejected: mine.rejected, shown: mine.shown, looks: mine.looks, seen: mine.seen, counters })
+          ? await rank({ viewer: visible, now, posts, history: mine.history, rejected: mine.rejected, shown: mine.shown, looks, seen: mine.seen, counters })
           : rank.oracle(viewer, now, posts, mine.seen, scenario.mind)
       const page = ranked.slice(0, PAGE)
 
@@ -100,7 +101,8 @@ export async function simulate(scenario: Scenario, seed: number, rank: Ranker | 
         count.views++
         mine.shown.push({ post, at: now })
         if (draw(seed, `${viewer.id}/${day}/reads`) < attention) {
-          mine.looks.push({ post, at: now, seconds: watchTime(scenario, seed, viewer, post, joy, anger, key) })
+          const seconds = watchTime(scenario, seed, viewer, post, joy, anger, key)
+          mine.looks.push({ post, at: now, seconds, ...(scenario.knownLengths && { expectedSeconds: post.length }) })
           if (draw(seed, `${key}/like`) < joy * 0.5 * viewer.reactions) {
             count.likes++
             mine.history.push({ kind: 'like', post, at: now })

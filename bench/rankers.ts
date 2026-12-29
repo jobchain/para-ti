@@ -85,7 +85,7 @@ export function rankerOf(api: AnyVersion, options: VersionOptions): Ranker {
             interactions: request.history.map((item) => ({ kind: item.kind, ...facts(item) })),
             rejections: options.rejections === true ? request.rejected.map(facts) : [],
             ...(options.watch === true && {
-              looks: request.looks.map((item) => ({ ...facts(item), seconds: item.seconds, expectedSeconds: item.post.length })),
+              looks: request.looks.map(({ seconds, expectedSeconds, ...item }) => ({ ...facts(item), seconds, ...(expectedSeconds !== undefined && { expectedSeconds }) })),
             }),
           }),
         }

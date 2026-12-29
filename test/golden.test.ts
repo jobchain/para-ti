@@ -128,6 +128,7 @@ describe('golden values', () => {
       `\`taste\` and \`author\` together multiply or divide by ${INTEREST.personalLimit} at most, and quality by ${INTEREST.qualityLimit}`,
       `half its weight every ${INTEREST.halfLifeDays} days`,
       `counts as ${INTEREST.rejectionShown} more times shown`,
+      `is worth up to ${INTEREST.watchPoints} of a like`,
       `or is more than ${TOPIC_VARIETY_LOOKAHEAD} posts away`,
       `At most ${INTEREST_DEFAULTS.maxPerTopicInWindow} posts of the same topic in any ${INTEREST_DEFAULTS.authorWindow}`,
     ]) {

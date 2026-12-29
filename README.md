@@ -104,6 +104,7 @@ negative weight…) and nothing else in the pipeline changes.
 | "See less of @author"           | `ParaTiQuery.seeLessAuthors`          | lowers affinity and score; fades with a 30-day half-life       |
 | "Not interested"                | `ParaTiCandidate.notInterested`       | removes the post                                               |
 | times shown and reactions       | `ParaTiQuery.interests`               | [interest model](#the-interest-model) only: taste and author   |
+| time spent on each post         | `ParaTiQuery.interests` (`looks`)     | [interest model](#the-interest-model) only: taste              |
 
 Qualified views, "See less" and "Not interested" are optional engagement signals and only apply when the query has `signals: true`. Without them the
 score is exactly the same as before, bit for bit.
@@ -133,7 +134,7 @@ score = (taste × author) × relation × √quality × freshness^0.3
 
 | Factor      | 1 means                               | How it is measured                                                                        |
 | ----------- | ------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `taste`     | you react to these topics as usual    | rate of its topics; with little evidence, that of its section; with none, your usual one  |
+| `taste`     | these topics interest you as usual    | rate of its topics; with little evidence, that of its section; with none, your usual one  |
 | `author`    | what their topics explain, no more    | your reactions to the author against the ones expected from what they write about         |
 | `relation`  | no relation                           | 2 if you follow them, 3 if you are subscribed                                             |
 | `quality`   | people react to it as to any other    | the same rate with a prior as the weighted sum                                            |
@@ -156,10 +157,12 @@ score = (taste × author) × relation × √quality × freshness^0.3
 - **"Not interested" teaches** if you pass the `rejections`: it counts as 5 more times shown without a reaction, or
   more if you rarely react, for the author and the topics (for the section, only if the post has no topics).
 - **Time also teaches, less than an answer** (since 0.4.0, if you pass the `looks`). Most people look and never react. A
-  post looked at for much longer than is usual *for that person* is worth up to 0.3 of a like, for its topics only: never
-  for its author, because holding the attention is easier than being liked and clickbait lives on it. The scale is
-  logarithmic and bounded, so a phone left open is one long look and no more; what was rejected does not count, however
-  long it was looked at; and a post shown without a look counts as an ordinary one.
+  post looked at for much longer than is usual *for that person* is worth up to 0.3 of a like, for its topics only. The
+  `author` factor is the same with and without it, because holding the attention is easier than being liked and clickbait
+  lives on it. The scale is logarithmic and bounded, so a phone left open is one long look and no more. Like a reaction, a
+  look counts once, however many times the post is shown again, and fades with its own age. What was rejected does not
+  count, however long it was looked at, and a time shown without a look counts as an ordinary one. With few looks all of
+  this weighs less. The reason `topic` can come from the time alone.
 - **"Already seen" and "See less of @author"** lower the score as in the weighted sum. "See less" fades at the same pace,
   but here, meanwhile, it also lets what was learned lower an author you are subscribed to.
 - **Topic variety.** At most 4 posts of the same topic in any 10, unless the alternative scores less than 70 %
@@ -181,13 +184,29 @@ const definition = { sources, ...interestRankingStages(INTEREST_DEFAULTS) }
 
 `shown` is every time a post was put in front of the viewer: really seen if you know it, served if you do not. It must
 cover the same period as the other lists, or old reactions will look like a rate of 100 %. Leave out the viewer's own
-posts. `looks` may cover less than `shown` (you keep them for fewer days, or some apps do not measure them); give
-`expectedSeconds` if you know the length of the post, so that a long one is not taken for an interesting one. This model does not read `authorInteractions` nor `tagProfile`, and `rejections` teach whenever you pass them,
+posts. This model does not read `authorInteractions` nor `tagProfile`, and `rejections` teach whenever you pass them,
 whatever `signals` says.
 
-`npm run bench` compares both in a simulated network ([`bench/`](bench/README.md)): people enjoy more what they look at with the interest
-model in all its scenarios, at the price of a bit less variety. They are invented people: the bench finds faults, it
-does not tell how much real people will like it.
+If you pass `looks`:
+
+- **They may cover less than `shown`**: you keep them for fewer days, or some apps do not measure them. What you do not
+  keep does not teach: in the bench, for people who hardly react, three days of `looks` gave half the gain of keeping
+  them for the whole run (three weeks). Weigh that against [privacy](#privacy) and choose the shortest term that works.
+- **Give `expectedSeconds`** if you know the length of the post, so that a long one is not taken for an interesting one.
+  Work it out from the content, with a sensible minimum (say, 3 seconds): if the author could declare it, a very short
+  one would make every look seem long.
+- **Measure attention, not presence.** Stop the clock when the app is in the background or nobody touches it, and count
+  a video that repeats itself as one view.
+- **Keep the topics under control.** The time teaches about topics, so an author who holds the attention and tags every
+  post with a popular topic takes advantage of what others earned. Use a closed vocabulary, or check the tags.
+- **What limits the damage** if somebody tries anyway: a person's looks only change that same person's feed, on a
+  logarithmic scale, for up to 0.3 of a like each, and `taste` and `author` together never go beyond 6. It limits
+  clickbait, it does not detect it: the [bench](bench/README.md) shows how much of it gets in.
+- **It is personal data**: see [Privacy](#privacy).
+
+`npm run bench` compares both models in a simulated network ([`bench/`](bench/README.md)): people enjoy more what they
+look at with the interest model in all its scenarios, at the price of a bit less variety. They are invented people: the
+bench finds faults, it does not tell how much real people will like it.
 
 ## Quick start
 
@@ -360,7 +379,8 @@ their `name`, never by message.
 ## What this library does NOT include
 
 - **Storage.** No database, cache or queue code. Sources and hydrators are yours.
-- **Event collection.** It does not collect impressions, clicks or watch time; it only reads the aggregates you pass in.
+- **Event collection.** It does not collect impressions, clicks or watch time; it only reads the facts and
+  counters you pass in.
 - **Blocking and muting.** The ranker does not know about blocked or muted authors: exclude them in your sources or
   add your own `Filter`.
 - **A trained model.** The weighted sum is a set of interpretable heuristics and the interest model only counts, per
@@ -370,6 +390,17 @@ their `name`, never by message.
 
 Events stay on your servers: the library has no network code, no telemetry and no dependencies, so it never sends
 data anywhere. Stage reports carry names, timings and counts, never ids or error messages.
+
+What you pass in is still personal data, and you are responsible for it. The time somebody spends on each post says a lot
+about them, also when they never react on purpose. If you collect it:
+
+- have a legal basis for it, and tell people in plain words that it is measured and what for;
+- keep the minimum, for a fixed term, and delete it with the account;
+- let people switch it off: without `looks` the model works as before, with the answers only;
+- keep it out of logs and metrics, and do not use it for anything else. Think twice about sensitive topics (health,
+  religion, politics, sexuality) and about minors: there, better not to pass it.
+
+This is what the design asks for, not legal advice.
 
 ## Development
 

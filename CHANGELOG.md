@@ -11,9 +11,13 @@ Additive release: without `looks`, the interest model gives exactly the same sco
 
 - The interest model can learn from the time spent on each post: `ViewerHistory.looks` and the `ViewerLook` type. It
   helps most with people who look and hardly ever react. Each look is compared with what is usual for that person (and
-  with the length of the post, if known), is worth up to 0.3 of a like and only teaches about topics, never about the author.
+  with the length of the post, if known), is worth up to 0.3 of a like and only teaches about topics: the `author` factor
+  is the same with and without it.
+- `ViewerInterests.reactionRate`: the usual rate without the time spent. Only matters to whoever builds that object by
+  hand instead of with `learnInterests`, which was never supported.
+- README: what collecting the time spent asks of whoever does it (privacy, and how to measure it without being cheated).
 - `npm run bench` has a `+no+watch` ranker, watch time for its simulated people, and the scenarios `clickbait`,
-  `quiet-clickbait` and `useless-time`.
+  `useless-time`, `quiet-clickbait`, `quiet-useless-time`, `quiet-no-lengths` and `quiet-3-days`.
 
 ## [0.3.0] - 2026-12-27
 
